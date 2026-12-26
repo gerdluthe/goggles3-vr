@@ -39,8 +39,8 @@ struct Sett : IVRSettings {
 } sett;
 struct Logger : IVRDriverLog { void Log(const char *m) override { printf("LOG %s", m); fflush(stdout); } } logger;
 struct Input : IVRDriverInput {
-    EVRInputError CreateBooleanComponent(PropertyContainerHandle_t, const char *n, VRInputComponentHandle_t *h) override { printf("input %s\n", n); *h = 1; return VRInputError_None; }
-    EVRInputError UpdateBooleanComponent(VRInputComponentHandle_t, bool, double) override { return VRInputError_None; }
+    EVRInputError CreateBooleanComponent(PropertyContainerHandle_t, const char *n, VRInputComponentHandle_t *h) override { static int k = 0; printf("input %s\n", n); *h = ++k; return VRInputError_None; }
+    EVRInputError UpdateBooleanComponent(VRInputComponentHandle_t h, bool v, double) override { printf("input %d = %d\n", (int)h, v); return VRInputError_None; }
     EVRInputError CreateScalarComponent(PropertyContainerHandle_t, const char *, VRInputComponentHandle_t *, EVRScalarType, EVRScalarUnits) override { return VRInputError_None; } EVRInputError UpdateScalarComponent(VRInputComponentHandle_t, float, double) override { return VRInputError_None; }
     EVRInputError CreateHapticComponent(PropertyContainerHandle_t, const char *, VRInputComponentHandle_t *) override { return VRInputError_None; }
     EVRInputError CreateSkeletonComponent(PropertyContainerHandle_t, const char *, const char *, const char *, EVRSkeletalTrackingLevel, const VRBoneTransform_t *, uint32_t, VRInputComponentHandle_t *) override { return VRInputError_None; }
@@ -58,7 +58,7 @@ struct Ctx : IVRDriverContext {
 
 int main(int argc, char **argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
-    dir = argv[1]; int secs = argc > 2 ? atoi(argv[2]) : 20;
+    dir = argv[1]; int secs = argc > 2 ? atoi(argv[2]) : 20; double quietFrom = argc > 4 ? atof(argv[3]) : 1e9, quietTo = argc > 4 ? atof(argv[4]) : 1e9;   // no layers in between, as while a scene loads
     HMODULE lib = LoadLibraryA((dir + "\\bin\\win64\\driver_goggles3.dll").c_str()); if (!lib) { printf("load %lu\n", GetLastError()); return 1; }
     auto fac = (void *(*)(const char *, int *))(void *)GetProcAddress(lib, "HmdDriverFactory"); int rc = 0;
     auto *p = (IServerTrackedDeviceProvider *)fac(IServerTrackedDeviceProvider_Version, &rc);
@@ -77,7 +77,10 @@ int main(int argc, char **argv) {
     for (;;) {
         uint32_t ix[2]; SharedTextureHandle_t hs[2] = {eye[0].rSharedTextureHandles[0], eye[1].rSharedTextureHandles[0]}; dm->GetNextSwapTextureSetIndex(hs, &ix);
         IVRDriverDirectModeComponent::SubmitLayerPerEye_t le[2]{}; for (int s = 0; s < 2; s++) { le[s].hTexture = eye[s].rSharedTextureHandles[ix[s]]; le[s].bounds = {0, 0, 1, 1}; }
-        dm->SubmitLayer(le); for (int s = 0; s < 2; s++) le[s].hTexture = over.rSharedTextureHandles[0]; dm->SubmitLayer(le);
+        bool quiet = prev >= quietFrom && prev < quietTo;
+        if (!quiet) dm->SubmitLayer(le);
+        for (int s = 0; s < 2; s++) le[s].hTexture = over.rSharedTextureHandles[0];
+        if (!quiet) dm->SubmitLayer(le);
         dm->Present(0); IVRDriverDirectModeComponent::Throttling_t th{}; dm->PostPresent(&th); p->RunFrame(); n++;
         QueryPerformanceCounter(&c); double now = double(c.QuadPart - a.QuadPart) / f.QuadPart; if (now - prev > worst) worst = now - prev; prev = now;
         if (now > next) { const auto &q = last.qRotation; double yaw = std::atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) * 57.2958; printf("t=%.0f presents/s %d poses/s %d longest %.1f ms  yaw(left+) %.1f  pos %.3f %.3f %.3f valid %d\n", now, n, poses - ps, worst * 1000, yaw, last.vecPosition[0], last.vecPosition[1], last.vecPosition[2], last.poseIsValid); n = 0; ps = poses; worst = 0; next += 1; }

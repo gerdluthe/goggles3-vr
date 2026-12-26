@@ -17,6 +17,13 @@ Fliegen
 5. Geradeaus schauen und an der Brille OK druecken: Das zentriert den Blick.
 Das Fenster darf hinter HELI-X liegen, aber nicht geschlossen werden.
 
+SteamVR-Menue bedienen (ohne VR-Controller)
+- Auswaehlen: Eintrag ansehen, bis der blaue Punkt darauf liegt, dann am PC die Taste Rollen
+  (Scroll Lock) druecken. Reagiert der erste Druck nicht, noch einmal druecken.
+- Oeffnen und schliessen: Taste Pause.
+- Mit der Maus: Knoepfe "Im Menue auswaehlen" (drueckt nach 3 Sekunden) und "Menue auf / zu".
+- "Spiel fortsetzen" fuehrt zurueck zu HELI-X.
+
 Einstellungen
 Die Vorausschau steht im Fenster. Der Rest steht in
 %LOCALAPPDATA%\Goggles3VR\goggles3\resources\settings\default.vrsettings
@@ -24,6 +31,7 @@ Die Vorausschau steht im Fenster. Der Rest steht in
 eyeHeight (Augenhoehe), openWindow (Fenster von selbst oeffnen).
 
 Probleme
+- Brille verbindet sich nicht neu: USB-Kabel abziehen, 5 Sekunden warten, wieder anstecken.
 - "Add-on blockiert" oder abgesicherter Modus: SteamVR > Einstellungen > Start/Beenden >
   Add-ons verwalten, dort goggles3 einschalten und SteamVR neu starten.
 - Ein anderes VR-Headset am PC vorher abstecken.
@@ -35,3 +43,53 @@ Entfernen: SteamVR beenden, "Entfernen.cmd" doppelklicken.
 Experimentell, nicht von DJI, Valve oder HELI-X. Nur fuer Simulatoren, nie beim echten Fliegen.
 Lizenz AGPL-3.0-or-later. Enthaelt Teile von tinkerglass (AGPL-3.0-or-later) und die
 OpenVR-Schnittstelle (BSD-3-Clause, Valve); der Ablauf folgt ALVR (MIT). Quellcode: siehe GitHub-Repository.
+
+
+==========================================================
+ENGLISH
+==========================================================
+The program and its buttons are in German; the English meaning is given in brackets.
+
+Requirements
+- Goggles 3 with tinkerglass 0.5.0-dev and the mod "PC Display" (check first with Goggles3-3D-Test.html)
+- SteamVR, HELI-X with HELI-X_VR, Chrome or Edge
+
+Install
+1. Unpack the ZIP completely.
+2. Close SteamVR and double-click "Installieren.cmd" (install).
+
+Fly
+1. Connect your transmitter to the PC. Turn the goggles on, wait for their menu, connect them by USB-C.
+2. Close the tinkerglass app and the 3D test in the browser.
+3. Start HELI-X_VR. SteamVR starts with it, and shortly after the window "Goggles 3 VR" opens.
+4. The first time, click "Brille verbinden" (connect goggles) there. After that it connects by itself.
+5. Look straight ahead and press OK on the goggles: this centers the view.
+The window may stay behind HELI-X, but must not be closed.
+
+Using the SteamVR menu (without VR controllers)
+- Select: look at an entry until the blue dot is on it, then press Scroll Lock on the PC.
+  If the first press does nothing, press it again.
+- Open and close: Pause key.
+- With the mouse: buttons "Im Menue auswaehlen" (select in menu, presses after 3 seconds)
+  and "Menue auf / zu" (menu open / close).
+- "Resume game" takes you back to HELI-X.
+
+Settings
+"Vorausschau" (prediction) is in the window. The rest is in
+%LOCALAPPDATA%\Goggles3VR\goggles3\resources\settings\default.vrsettings
+(close SteamVR first): fovDiagonal (field of view in degrees), ipdMeters (distance between the
+eyes), eyeHeight (eye height), openWindow (open the window automatically).
+
+Troubleshooting
+- The goggles do not reconnect: unplug the USB cable, wait 5 seconds, plug it in again.
+- Add-on blocked or safe mode: in the SteamVR settings under Startup / Shutdown open the add-on
+  management, enable goggles3 and restart SteamVR.
+- Unplug any other VR headset from the PC first.
+- To find a fault: copy the log from the window and look at
+  <Steam>\logs\vrserver.txt (lines with "goggles3").
+
+Remove: close SteamVR, double-click "Entfernen.cmd" (remove).
+
+Experimental, not from DJI, Valve or HELI-X. For simulators only, never for real flying.
+License AGPL-3.0-or-later. Contains parts of tinkerglass (AGPL-3.0-or-later) and the OpenVR
+interface (BSD-3-Clause, Valve); the design follows ALVR (MIT). Source code: see the GitHub repository.

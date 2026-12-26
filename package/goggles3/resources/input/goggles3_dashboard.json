@@ -1,0 +1,24 @@
+{
+	"action_manifest_version": 0,
+	"alias_info": {},
+	"app_key": "openvr.component.vrcompositor",
+	"category": "steamvr_input",
+	"controller_type": "goggles3_hmd",
+	"name": "SteamVR menu with the Goggles 3",
+	"description": "select clicks where the head points, system opens and closes the menu",
+	"options": {},
+	"simulated_actions": [],
+	"bindings": {
+		"/actions/lasermouse": {
+			"poses": [ { "output": "/actions/lasermouse/in/pointer", "path": "/user/head/pose/raw" } ],
+			"sources": [ { "inputs": { "click": { "output": "/actions/lasermouse/in/leftclick" } }, "mode": "button", "path": "/user/head/input/select" } ]
+		},
+		"/actions/lasermouse_secondary": {
+			"poses": [],
+			"sources": [ { "inputs": { "click": { "output": "/actions/lasermouse_secondary/in/SwitchLaserHand" } }, "mode": "button", "path": "/user/head/input/select" } ]
+		},
+		"/actions/system": {
+			"sources": [ { "inputs": { "click": { "output": "/actions/system/in/ToggleDashboard" } }, "mode": "button", "path": "/user/head/input/system" } ]
+		}
+	}
+}

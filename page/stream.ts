@@ -1,7 +1,7 @@
 // SteamVR's side-by-side picture to the goggles' PC Display bridge. After tinkerglass 0.5.0-dev's
 // mods/pcdisplay/web/stream.ts (AGPL-3.0-or-later), with LAYOUT.SBS and the driver's
 // NV12 pictures instead of a screen capture. 2560x720: the left half goes to the left display, the right half to the right.
-import { connectLink, Role } from "#core/link.ts";
+import { connectLink, Role, type ControlLink } from "#core/link.ts";
 import { describe, pairName, refusal, select, type Candidate, type Want } from "#mods/pcdisplay/web/encoder.ts";
 import { CAP, CODEC, CONFIGURE, CONTROL, EP_VERSION, LAYOUT, RecordReader, decode, encode, type Incoming } from "#mods/pcdisplay/web/wire.ts";
 
@@ -43,18 +43,33 @@ async function openEncoder(c: Candidate, out: { chunk?: (c: EncodedVideoChunk) =
   }
 }
 
-/** Start the bridge on the goggles and open its stream (control protocol 2, tinkerglass 0.5.0-dev). */
+/** Start the bridge on the goggles and open its stream (control protocol 2, tinkerglass 0.5.0-dev).
+ *  The goggles have two link interfaces. After a broken connection one of them can take a Hello
+ *  and stay silent: then the other is tried. */
 export async function openGoggles(dev: USBDevice, log: (s: string) => void): Promise<Pipe> {
-  const link = await connectLink(dev, Role.WEB_APP, "goggles3-vr");
+  let link: ControlLink;
+  try {
+    link = await connectLink(dev, Role.WEB_APP, "goggles3-vr");
+  } catch (e) {
+    if (!/did not answer|never completed/.test((e as Error).message)) throw e;
+    log("Erster USB-Kanal antwortet nicht, versuche den zweiten");
+    await dev.close().catch(() => {});
+    link = await connectLink(dev, Role.WEB_APP, "goggles3-vr", { order: "last-first" });
+  }
+  // closing the device ends every transfer still waiting, so the next connection starts clean
+  const drop = async () => { await link.close().catch(() => {}); await dev.close().catch(() => {}); };
   try {
     const { pid } = await link.launch({ entry: "pcdisplay", args: ["-1"], replace: true, readyTimeoutMs: 10000 });
     log(`PC Display auf der Brille gestartet (pid ${pid})`);
     const stream = await link.openStream("pcdisplay", pid);
     return {
       send: (b) => stream.send(b), recv: () => stream.recv(),
-      close: async () => { try { await stream.close(); } finally { await link.close(); } },
+      close: async () => {
+        await Promise.race([stream.close().catch(() => {}), new Promise((ok) => setTimeout(ok, 700))]);
+        await drop();
+      },
     };
-  } catch (e) { await link.close().catch(() => {}); throw e; }
+  } catch (e) { await drop(); throw e; }
 }
 
 /** open: null = only try the encoder, nothing is sent. */
@@ -85,14 +100,16 @@ export async function start(open: (() => Promise<Pipe>) | null, cb: Callbacks): 
     tail = tail.then(() => p.send(b)).finally(() => { queued--; }).catch((e) => { if (running) void stop("USB: " + (e as Error).message); });
   };
   const wait = <T>(p: Promise<T>, ms: number, other: T) => Promise.race([p, new Promise<T>((ok) => setTimeout(() => ok(other), ms))]);
+  let pinger: ReturnType<typeof setInterval> | undefined;
   async function stop(why = "beendet") {
     if (!running) return;
     running = false;
+    clearInterval(pinger);
     try { encoder.close(); } catch { /* closed */ }
     if (pipe) {
       send(encode.control(CONTROL.QUIT));            // the bridge ends and puts the display back to 2D
       await wait(tail, 1000, undefined);
-      try { await wait(pipe.close(), 1500, undefined); } catch { /* unplugged */ }
+      try { await wait(pipe.close(), 4000, undefined); } catch { /* unplugged */ }
     }
     cb.stopped(why);
   }
@@ -144,10 +161,11 @@ export async function start(open: (() => Promise<Pipe>) | null, cb: Callbacks): 
     cb.taken();
   };
   out.error = (e) => { if (running) void stop("Encoder: " + e.message); };
-  let last = performance.now(), sentLast = 0, bytesLast = 0, pinged = 0;
-  const everySecond = () => {
+  // SteamVR may deliver nothing for a while (a scene loads); the goggles give up after 5 s of silence
+  if (pipe) pinger = setInterval(() => { if (queued < 4) send(encode.ping(nowUs())); }, 1000);
+  let last = performance.now(), sentLast = 0, bytesLast = 0;
+  const numbers = () => {
     const t = performance.now();
-    if (t - pinged > 1000) { pinged = t; send(encode.ping(nowUs())); }
     if (t - last < 2000) return;
     const dt = (t - last) / 1000;
     delays.sort((a, b) => a - b);
@@ -158,7 +176,7 @@ export async function start(open: (() => Promise<Pipe>) | null, cb: Callbacks): 
   return {
     /** false: busy, the picture was skipped */
     frame(nv12) {
-      everySecond();
+      numbers();
       if (!running || encoder.encodeQueueSize > 1 || queued > 3) return false;
       const f = picture(nv12, nowUs());
       encoder.encode(f, { keyFrame: n++ % (2 * FPS) === 0 });

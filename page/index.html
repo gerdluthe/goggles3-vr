@@ -17,6 +17,8 @@ pre{margin:0;max-height:150px;overflow:auto;font:13px/1.45 ui-monospace,Consolas
 <h1>Goggles 3 VR</h1>
 <section><dl><dt>SteamVR</dt><dd id="steam">nicht gestartet</dd><dt>Brille</dt><dd id="gog" role="status">nicht verbunden</dd></dl>
 <div class="row"><button class="main" id="go">Brille verbinden</button><button id="stop" hidden>Brille trennen</button><button id="center" hidden>Blick zentrieren</button></div>
+<div class="row" id="menus" hidden><button id="select">Im Menü auswählen</button><button id="menu">Menü auf / zu</button></div>
+<p class="mute">SteamVR-Menü bedienen: Eintrag ansehen, bis der blaue Punkt darauf liegt, dann am PC die Taste <b>Rollen</b> drücken. <b>Pause</b> öffnet und schließt das Menü.</p>
 <p class="mute" id="stats"></p></section>
 <canvas id="view" width="1280" height="360" aria-label="Vorschau beider Augen"></canvas>
 <section><div class="row"><label for="pred">Vorausschau</label><input type="range" id="pred" min="0" max="80" step="5" value="40"><b id="predv">40 ms</b></div>

@@ -6,6 +6,9 @@ Goggles 3 VR is licensed under AGPL-3.0-or-later (LICENSE).
   (driver/openvr/LICENSE). Changed: GetPose and ComputeDistortion spell out the hidden return pointer.
 - The use of SteamVR's driver direct mode follows ALVR, https://github.com/alvr-org/ALVR, MIT License,
   Copyright (c) 2018-2019 polygraphene, 2020-2024 alvr-org.
+- The bindings for SteamVR's menu (package/goggles3/resources/input) follow mousehmd, https://github.com/harry0000/mousehmd,
+  Copyright (c) 2026 harry0000, and SteamVR-DesktopHotkey, https://github.com/hypeapps/SteamVR-DesktopHotkey,
+  Copyright (c) 2026 hypeapps, both MIT License.
 - 3d-test bundles three.js, MIT License.
 
 Not affiliated with, authorized, or endorsed by DJI, Valve or HELI-X.

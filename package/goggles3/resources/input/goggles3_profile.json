@@ -1,0 +1,13 @@
+{
+	"jsonid": "input_profile",
+	"controller_type": "goggles3_hmd",
+	"input_bindingui_mode": "hmd",
+	"input_source": {
+		"/input/system": { "type": "button", "click": true, "order": 1 },
+		"/input/select": { "type": "button", "click": true, "order": 2 },
+		"/pose/raw": { "type": "pose" }
+	},
+	"default_bindings": [
+		{ "app_key": "openvr.component.vrcompositor", "binding_url": "goggles3_dashboard.json" }
+	]
+}

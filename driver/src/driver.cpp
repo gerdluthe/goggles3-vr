@@ -79,6 +79,11 @@ public:
         p->SetStringProperty(c, Prop_DriverProvidedChaperoneJson_String, room);
         VRInputComponentHandle_t worn = 0;
         if (VRDriverInput()->CreateBooleanComponent(c, "/proximity", &worn) == VRInputError_None) VRDriverInput()->UpdateBooleanComponent(worn, true, 0);
+        // SteamVR's own menu without a controller: point with the head, press a key or a button in the window.
+        // SteamVR's bindings for a headset it does not know listen to neither input, so the profile brings its own.
+        p->SetStringProperty(c, Prop_ControllerType_String, "goggles3_hmd");
+        p->SetStringProperty(c, Prop_InputProfilePath_String, "{goggles3}/input/goggles3_profile.json");
+        for (auto *k : {&menu_, &select_}) if (EVRInputError e = VRDriverInput()->CreateBooleanComponent(c, k->path, &k->handle)) logf("ERROR %s: %d", k->path, (int)e);
         HmdMatrix34_t l{}, r{}; for (int i = 0; i < 3; i++) l.m[i][i] = r.m[i][i] = 1;
         l.m[0][3] = -ipd_ / 2; r.m[0][3] = ipd_ / 2;
         VRServerDriverHost()->SetDisplayEyeToHead(id, l, r);
@@ -129,6 +134,8 @@ public:
     }
 
 private:
+    struct Key { const char *path; VRInputComponentHandle_t handle = 0; std::atomic<double> until{0}; bool down = false; };
+    Key menu_{"/input/system/click"}, select_{"/input/select/click"};
     Video video_; Server server_; Head head_; std::string dir_;
     std::atomic<bool> run_{false}, presented_{false}; std::atomic<uint32_t> index_{k_unTrackedDeviceIndexInvalid}; std::atomic<double> prediction_{40};
     std::thread ticker_; std::mutex hm_, cm_; int credits_ = 2; double lastPose_ = 0, pace_ = 0; uint32_t seq_ = 0; bool open_ = true, live_ = false;
@@ -149,7 +156,7 @@ private:
     }
     void push(bool predict) { uint32_t i = index_; if (i == k_unTrackedDeviceIndexInvalid) return; auto p = pose(predict); VRServerDriverHost()->TrackedDevicePoseUpdated(i, p, sizeof p); }
 
-    // from the page: 1 pose (yaw, pitch, roll in degrees, goggles' clock in us), 2 a picture was taken, 3 prediction in ms
+    // from the page: 1 pose (yaw, pitch, roll in degrees, goggles' clock in us), 2 a picture was taken, 3 prediction in ms, 4 click in SteamVR's menu, 5 open or close it
     void message(const uint8_t *d, size_t n) {
         double v[4];
         if (n == 33 && d[0] == 1) {
@@ -157,6 +164,8 @@ private:
             { std::lock_guard<std::mutex> l(hm_); head_.feed(v[0], v[1], v[2], v[3] * 1e-6); lastPose_ = seconds(); }
             push(true);
         } else if (n == 1 && d[0] == 2) { std::lock_guard<std::mutex> l(cm_); if (credits_ < 2) credits_++; }
+        else if (n == 1 && d[0] == 4) select_.until = seconds() + .15;
+        else if (n == 1 && d[0] == 5) menu_.until = seconds() + .15;
         else if (n == 9 && d[0] == 3) {
             memcpy(v, d + 1, 8); if (!(v[0] >= 0 && v[0] <= 100)) return;
             prediction_ = v[0]; VRSettings()->SetFloat(SECTION, "predictionMs", (float)v[0]);
@@ -167,9 +176,17 @@ private:
         server_.send(h, 16, p.data(), p.size());
     }
     void tick() {
+        GetAsyncKeyState(VK_SCROLL); GetAsyncKeyState(VK_PAUSE);      // forget what was pressed before
         double begin = seconds(); bool asked = false;
         while (run_) {
             Sleep(10);
+            // whichever window has the focus. Pause goes up the moment it goes down, only the "was pressed" bit shows it
+            if (GetAsyncKeyState(VK_SCROLL) & 0x8001) select_.until = std::max(select_.until.load(), seconds() + .1);
+            if (GetAsyncKeyState(VK_PAUSE) & 0x8001) menu_.until = seconds() + .15;
+            for (auto *k : {&menu_, &select_}) if (bool down = seconds() < k->until; down != k->down && k->handle) {
+                k->down = down; EVRInputError e = VRDriverInput()->UpdateBooleanComponent(k->handle, down, 0);
+                if (down || e) logf("%s pressed (%d)", k->path, (int)e);
+            }
             bool quiet; { std::lock_guard<std::mutex> l(hm_); quiet = seconds() - lastPose_ > .05; }
             if (quiet) push(false);
             // a window left open from last time connects by itself; otherwise open one
