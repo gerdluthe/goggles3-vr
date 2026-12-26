@@ -1,0 +1,37 @@
+Goggles 3 VR %VERSION% - DJI Goggles 3 als Headset fuer SteamVR
+==========================================================
+
+Voraussetzungen
+- Goggles 3 mit tinkerglass 0.5.0-dev und dem Mod "PC Display" (vorher mit Goggles3-3D-Test.html pruefen)
+- SteamVR, HELI-X mit HELI-X_VR, Chrome oder Edge
+
+Installieren
+1. ZIP vollstaendig entpacken.
+2. SteamVR beenden und "Installieren.cmd" doppelklicken.
+
+Fliegen
+1. Sender an den PC anschliessen. Brille einschalten, Menue abwarten, per USB-C anschliessen.
+2. tinkerglass-App und 3D-Test im Browser schliessen.
+3. HELI-X_VR starten. SteamVR startet mit, kurz danach oeffnet sich das Fenster "Goggles 3 VR".
+4. Beim ersten Mal dort "Brille verbinden" klicken. Danach geht es von selbst.
+5. Geradeaus schauen und an der Brille OK druecken: Das zentriert den Blick.
+Das Fenster darf hinter HELI-X liegen, aber nicht geschlossen werden.
+
+Einstellungen
+Die Vorausschau steht im Fenster. Der Rest steht in
+%LOCALAPPDATA%\Goggles3VR\goggles3\resources\settings\default.vrsettings
+(SteamVR vorher beenden): fovDiagonal (Sichtfeld in Grad), ipdMeters (Augenabstand),
+eyeHeight (Augenhoehe), openWindow (Fenster von selbst oeffnen).
+
+Probleme
+- "Add-on blockiert" oder abgesicherter Modus: SteamVR > Einstellungen > Start/Beenden >
+  Add-ons verwalten, dort goggles3 einschalten und SteamVR neu starten.
+- Ein anderes VR-Headset am PC vorher abstecken.
+- Fehlersuche: Protokoll im Fenster kopieren und die Datei
+  <Steam>\logs\vrserver.txt ansehen (Zeilen mit "goggles3").
+
+Entfernen: SteamVR beenden, "Entfernen.cmd" doppelklicken.
+
+Experimentell, nicht von DJI, Valve oder HELI-X. Nur fuer Simulatoren, nie beim echten Fliegen.
+Lizenz AGPL-3.0-or-later. Enthaelt Teile von tinkerglass (AGPL-3.0-or-later) und die
+OpenVR-Schnittstelle (BSD-3-Clause, Valve); der Ablauf folgt ALVR (MIT). Quellcode: siehe GitHub-Repository.

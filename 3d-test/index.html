@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goggles 3: 3D-Test</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#12181c);--card:light-dark(#fff,#1b2329);--ink:light-dark(#152027,#e7edf0);--mute:light-dark(#566670,#9aabb5);--line:light-dark(#d3dbdf,#33404a);--acc:light-dark(#0b6b5f,#5fd4c4);--accink:light-dark(#fff,#06231f)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 48px;display:grid;gap:18px}
+h1{font-size:28px;margin:0;line-height:1.2}p{margin:0}section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}[hidden]{display:none!important}
+button{font:inherit;padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],button.main{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+canvas{width:100%;height:auto;aspect-ratio:32/9;background:#000;border-radius:6px;display:block}
+#state{font-weight:650}#state.good{color:light-dark(#176b35,#6fd68f)}#state.bad{color:light-dark(#a8281f,#ff9288)}
+.mute{color:var(--mute);font-size:14px}ol{margin:0;padding-left:22px}
+pre{margin:0;max-height:220px;overflow:auto;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font:13px ui-monospace,Consolas,monospace}
+</style></head><body><main>
+<h1>Goggles 3: 3D-Test</h1><p class="mute">Version %VERSION% für tinkerglass 0.5.0-dev</p>
+<section><ol>
+<li>tinkerglass-App in allen Tabs schließen. Brille einschalten, Menü abwarten, per USB-C anschließen.</li>
+<li>Auf <b>Mit Brille starten</b> klicken und die Brille auswählen.</li>
+<li>Brille aufsetzen und die drei Bilder mit <kbd>←</kbd> <kbd>→</kbd> durchgehen. Diese Seite muss sichtbar bleiben.</li></ol>
+<div class="row"><button class="main" id="go">Mit Brille starten</button><button id="stop">Beenden</button><button id="dry">Nur Encoder prüfen</button></div>
+<p id="state" role="status">Bereit</p><p id="stats" class="mute"></p></section>
+<section><div class="row"><button data-scene="1">1 Augen-Check</button><button data-scene="2">2 Tiefentest</button><button data-scene="3">3 Heli in 3D</button></div>
+<canvas id="view" width="1280" height="360" aria-label="Vorschau: links das Bild fürs linke Auge, rechts fürs rechte"></canvas>
+<p id="help1">Schließe abwechselnd ein Auge. Das linke darf nur Blau mit „LINKS“ sehen, das rechte nur Rot mit „RECHTS“. Ist es vertauscht, drücke <kbd>S</kbd>.</p>
+<p id="help2">Eine der vier Scheiben schwebt näher vor dir, alle sind gleich groß. Antworte mit <kbd>1</kbd> bis <kbd>4</kbd>. Ab 6 von 8 siehst du sicher räumlich, durch Raten sind es im Schnitt 2.</p>
+<p id="help3">Ein Heli der 700er-Größe schwebt vor dir. Bewege den Kopf und schalte mit <kbd>M</kbd> zwischen 3D und flach um. <kbd>+</kbd> und <kbd>-</kbd> ändern die Entfernung, <kbd>C</kbd> zentriert den Blick.</p>
+<div class="row" id="quiz"><button data-answer="0">1</button><button data-answer="1">2</button><button data-answer="2">3</button><button data-answer="3">4</button><button id="again">Neu starten</button></div>
+<div class="row" id="dists"><span class="mute">Entfernung</span><button data-dist="3">3 m</button><button data-dist="4">4 m</button><button data-dist="8">8 m</button><button data-dist="15">15 m</button></div>
+<div class="row"><button id="flat">3D aus (M)</button><button id="swap">Augen tauschen (S)</button><button id="center">Blick zentrieren (C)</button></div></section>
+<section><div class="row"><b>Protokoll</b><button id="copy">Kopieren</button></div><pre id="log"></pre></section>
+<p class="mute">Freie Software (AGPL-3.0-or-later), nutzt Teile von tinkerglass 0.5.0-dev und three.js (MIT). Experimentell, nicht von DJI. Nicht beim Fliegen verwenden.</p>
+</main><script>/*BUNDLE*/</script></body></html>

@@ -1,0 +1,62 @@
+# Push to main: builds and tests, the ZIP is under Actions > run > Artifacts. Publishes nothing.
+# Tag v<version of package.json>: also puts the ZIP under Releases.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: The tag matches the version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - id: pin
+        run: echo "sha=$(cat TINKERGLASS)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: tinkerglass-org/tinkerglass
+          ref: ${{ steps.pin.outputs.sha }}
+          path: tinkerglass
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: sudo apt-get update -q && sudo apt-get install -y -q g++-mingw-w64-x86-64-posix wine64 wine xvfb zip
+      - run: pnpm install --frozen-lockfile
+        working-directory: tinkerglass
+      - run: npm ci
+      - run: node build-pages.mjs tinkerglass
+      - run: sh driver/build.sh
+      - name: Test the driver with a stand-in for SteamVR
+        run: sh driver/build.sh test && sh test/run.sh
+      - run: sh make-package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Goggles3-VR
+          path: dist/Goggles3-VR.zip
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Goggles3-VR
+      - run: gh release create "$GITHUB_REF_NAME" Goggles3-VR.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,11 @@
+Goggles 3 VR is licensed under AGPL-3.0-or-later (LICENSE).
+
+- page/stream.ts and 3d-test/stream.ts are based on tinkerglass (mods/pcdisplay/web/stream.ts),
+  https://github.com/tinkerglass-org/tinkerglass, AGPL-3.0-or-later. Further parts of tinkerglass are bundled at build time.
+- driver/openvr/openvr_driver.h: OpenVR, Copyright (c) 2015, Valve Corporation, BSD-3-Clause
+  (driver/openvr/LICENSE). Changed: GetPose and ComputeDistortion spell out the hidden return pointer.
+- The use of SteamVR's driver direct mode follows ALVR, https://github.com/alvr-org/ALVR, MIT License,
+  Copyright (c) 2018-2019 polygraphene, 2020-2024 alvr-org.
+- 3d-test bundles three.js, MIT License.
+
+Not affiliated with, authorized, or endorsed by DJI, Valve or HELI-X.

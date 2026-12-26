@@ -1,0 +1,10 @@
+{
+	"driver_goggles3": {
+		"enable": true,
+		"fovDiagonal": 44.0,
+		"ipdMeters": 0.063,
+		"eyeHeight": 1.7,
+		"predictionMs": 40.0,
+		"openWindow": true
+	}
+}
