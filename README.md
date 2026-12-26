@@ -3,8 +3,8 @@
 Macht die **DJI Goggles 3** zum Headset für **SteamVR**: echtes 3D mit 1280 × 720 pro Auge bei 60 Bildern
 pro Sekunde und Kopfbewegung. Gebaut für den Helikopter-Simulator HELI-X.
 
-> **Alpha.** Der 3D-Modus und die Kopfbewegung laufen auf der Brille. Der SteamVR-Treiber ist bisher nur mit
-> einem simulierten SteamVR getestet, noch nicht mit HELI-X.
+> **Beta.** Läuft mit HELI-X VR auf den Goggles 3, getestet mit einer NVIDIA RTX 5070 Ti unter Windows.
+> Andere Grafikkarten und Spiele sind noch nicht getestet. Rückmeldungen gern unter *Issues*.
 
 ![Das Fenster mit einem Testbild](docs/fenster.png)
 
@@ -55,7 +55,8 @@ Veröffentlichen: `version` in `package.json` erhöhen, committen, dann `git tag
 
 SteamVR driver that turns the DJI Goggles 3 into a stereo headset (1280 × 720 per eye, 60 Hz, head tracking) through
 tinkerglass 0.5.0-dev and its PC Display mod. Download `Goggles3-VR.zip` from **Releases**, unpack it, close SteamVR and
-run `Installieren.cmd` (install); `Entfernen.cmd` removes it. Alpha: so far tested only with a stand-in for SteamVR.
+run `Installieren.cmd` (install); `Entfernen.cmd` removes it. Beta: tested with HELI-X VR
+on an NVIDIA RTX 5070 Ti; other graphics cards and games are untested.
 
 ## Lizenz
 
