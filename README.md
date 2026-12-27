@@ -2,16 +2,16 @@
 
 **Deutsch** · [English](#english)
 
-Macht die **DJI Goggles 3** zum Headset für **SteamVR**: echtes 3D mit 1280 × 720 pro Auge bei 60 Bildern
-pro Sekunde und Kopfbewegung. Gebaut für die Helikopter-Simulatoren HELI-X und neXt,
+Macht die **DJI Goggles 3** zum Headset für **SteamVR**, mit Kopfbewegung: echtes 3D mit 1280 × 720 pro Auge oder
+ein scharfes Bild in Full HD mit bis zu 100 Hz. Gebaut für die Helikopter-Simulatoren HELI-X und neXt,
 geeignet im Prinzip für jedes Spiel, das über SteamVR oder OpenXR läuft.
 
 > **Beta.** Läuft mit HELI-X VR und neXt auf den Goggles 3, getestet mit einer NVIDIA RTX 5070 Ti unter Windows.
 > Andere Grafikkarten und Spiele sind noch nicht getestet, siehe [Andere Spiele](#andere-spiele). Rückmeldungen gern unter *Issues*.
 
-![Das Fenster „Goggles 3 VR“ mit HELI-X: ein Helikopter auf dem Flugplatz, links das Bild für das linke, rechts für das rechte Auge](docs/heli-x.png)
+<img src="docs/heli-x.png" width="560" alt="Das Fenster „Goggles 3 VR“ mit HELI-X: ein Helikopter auf dem Flugplatz, links das Bild für das linke, rechts für das rechte Auge">
 
-*HELI-X VR auf den Goggles 3: Jedes Auge bekommt sein eigenes Bild. Das Fenster am PC zeigt beide.*
+*Das Fenster am PC mit HELI-X im 3D-Modus: Jedes Auge bekommt sein eigenes Bild.*
 
 ## Voraussetzungen
 
@@ -37,7 +37,7 @@ geeignet im Prinzip für jedes Spiel, das über SteamVR oder OpenXR läuft.
 **[neXt](https://www.cgm-online.com/rc-flight-simulator/download.html)** (aktuelle Version, nutzt OpenXR):
 
 1. Einmalig in den SteamVR-Einstellungen unter **OpenXR** SteamVR als OpenXR-Laufzeit festlegen.
-2. SteamVR starten und warten, bis im Fenster „Goggles 3 VR“ bei Brille „läuft in 3D“ steht.
+2. SteamVR starten und warten, bis im Fenster „Goggles 3 VR“ bei Brille „läuft in 3D“ oder „läuft in Full HD“ steht.
 3. neXt starten und im Tab **Training** den VR-Modus einschalten.
 
 Ältere Versionen von neXt haben dafür im Startmenü das Symbol **neXt OpenVR** (nicht getestet).
@@ -53,7 +53,28 @@ Grenzen:
 - **Keine VR-Controller.** Es eignen sich Spiele, die du mit Fernsteuerung, Gamepad, Joystick, Lenkrad oder Tastatur
   spielst, zum Beispiel Flug- und Rennsimulatoren. Spiele, die Handcontroller verlangen, lassen sich nicht bedienen.
 - **Nur Kopfdrehung.** Umschauen geht, Vorbeugen, Ausweichen oder Umhergehen nicht. Am besten passen Spiele im Sitzen.
-- **Kleineres Sichtfeld** als bei üblichen VR-Headsets, 60 Bilder pro Sekunde.
+- **Kleineres Sichtfeld** als bei üblichen VR-Headsets.
+
+## Bild einstellen
+
+Alles im Fenster „Goggles 3 VR“, auch im laufenden Flug. Die Werte bleiben gespeichert.
+
+| Modus | Bild | Wofür |
+|---|---|---|
+| **3D** | 1280 × 720 pro Auge, 60 Hz | echtes 3D, am besten im Nahbereich |
+| **Scharf** | 1920 × 1080, beide Augen gleich, 60 Hz | mehr Details, gut für Helis ab etwa 10 m Abstand |
+| **Scharf mit 100 Hz** | wie „Scharf“, 100 Hz | flüssigeres Bild, braucht mehr Leistung vom PC |
+
+Nach dem Wechsel zu oder von 100 Hz SteamVR und den Simulator einmal neu starten. Ein Neustart lohnt sich auch nach
+dem Wechsel zu „Scharf“ oder nach starkem Zoomen: Erst dann lässt SteamVR den Simulator passend fein rechnen.
+
+- **Zoom** (1 bis 3 ×) holt den Heli näher heran. Du siehst weniger Umgebung, und das Bild bewegt sich schneller als
+  dein Kopf.
+- **Qualität** (10 bis 80 Mbit/s): Mehr macht Gras und Bäume bei schnellen Schwenks sauberer. Ruckelt das Bild oder
+  steigt „verworfen“, wieder heruntergehen.
+- **Vorausschau**: Schwimmt das Bild beim Kopfdrehen hinterher, erhöhen. Schießt es über oder zittert, senken.
+
+Das Sichtfeld selbst (44°) geben die Linsen der Brille vor. 3D in Full HD kann die Brille mit tinkerglass nicht.
 
 ## Bedienen
 
@@ -109,14 +130,19 @@ AGPL-3.0-or-later, Bestandteile in [NOTICE](NOTICE). Experimentell, nicht von DJ
 
 [Deutsch](#goggles-3-vr) · **English**
 
-Turns the **DJI Goggles 3** into a headset for **SteamVR**: real 3D with 1280 × 720 per eye at 60 frames per second,
-and head tracking. Made for the helicopter simulators HELI-X and neXt, and in principle suitable
+Turns the **DJI Goggles 3** into a headset for **SteamVR**, with head tracking: real 3D with 1280 × 720 per eye, or
+a sharp picture in Full HD at up to 100 Hz. Made for the helicopter simulators HELI-X and neXt, and in principle suitable
 for any game that runs through SteamVR or OpenXR.
 
 > **Beta.** Works with HELI-X VR and neXt on the Goggles 3, tested with an NVIDIA RTX 5070 Ti on Windows.
 > Other graphics cards and games are untested, see [Other games](#other-games). Feedback is welcome under *Issues*.
 
-The program and its buttons are in German; the English meaning is given in brackets.
+<img src="docs/heli-x-en.png" width="560" alt="The window “Goggles 3 VR” with HELI-X: a helicopter on the airfield, the picture for the left eye on the left, for the right eye on the right">
+
+*The window on the PC with HELI-X in 3D mode: each eye gets its own picture.*
+
+The window is in English or German; you can switch at its top right. The file names stay German, with the meaning in
+brackets.
 
 ## Requirements
 
@@ -131,7 +157,7 @@ The program and its buttons are in German; the English meaning is given in brack
 2. Open `Goggles3-3D-Test.html` in Chrome and check that the goggles show 3D.
 3. Close SteamVR and double-click `Installieren.cmd` (install). The files are not signed, so Windows may show a warning.
 4. Connect the goggles and start the simulator, see below. The window “Goggles 3 VR” opens.
-   The first time, click **Brille verbinden** (connect goggles) there.
+   The first time, click **Connect goggles** there.
 
 `Entfernen.cmd` (remove) undoes everything. Close SteamVR first.
 
@@ -142,7 +168,7 @@ The program and its buttons are in German; the English meaning is given in brack
 **[neXt](https://www.cgm-online.com/rc-flight-simulator/download.html)** (current version, uses OpenXR):
 
 1. Once: in the SteamVR settings under **OpenXR**, set SteamVR as the OpenXR runtime.
-2. Start SteamVR and wait until the window “Goggles 3 VR” shows “läuft in 3D” (running in 3D) for the goggles.
+2. Start SteamVR and wait until the window “Goggles 3 VR” shows “running in 3D” or “running in Full HD” for the goggles.
 3. Start neXt and turn on VR mode in the **Training** tab.
 
 Older versions of neXt have the icon **neXt OpenVR** in the start menu instead (not tested).
@@ -158,7 +184,27 @@ Limits:
 - **No VR controllers.** Suitable games are those you play with an RC transmitter, gamepad, joystick, steering wheel or
   keyboard, such as flight and racing simulators. Games that require hand controllers cannot be played.
 - **Head rotation only.** You can look around, but not lean, dodge or walk. Seated games fit best.
-- **Smaller field of view** than common VR headsets, 60 frames per second.
+- **Smaller field of view** than common VR headsets.
+
+## Adjust the picture
+
+Everything is in the window “Goggles 3 VR” and works while you fly. The values are kept.
+
+| Mode | Picture | Good for |
+|---|---|---|
+| **3D** | 1280 × 720 per eye, 60 Hz | real 3D, best at close range |
+| **Sharp** | 1920 × 1080, the same for both eyes, 60 Hz | more detail, good for helicopters from about 10 m away |
+| **Sharp, 100 Hz** | like “Sharp”, 100 Hz | smoother picture, needs more power from the PC |
+
+After changing to or from 100 Hz, restart SteamVR and the simulator once. A restart also pays off after changing to
+“Sharp” or after zooming in a lot: only then does SteamVR let the simulator render finely enough.
+
+- **Zoom** (1 to 3 ×) brings the helicopter closer. You see less around it, and the picture moves faster than your head.
+- **Quality** (10 to 80 Mbit/s): more makes grass and trees cleaner when you turn quickly. If the picture stutters or
+  “dropped” rises, go lower.
+- **Prediction**: if the picture lags behind when you turn your head, go higher. If it overshoots or jitters, go lower.
+
+The field of view itself (44°) is set by the lenses of the goggles. The goggles cannot do 3D in Full HD with tinkerglass.
 
 ## Use
 
@@ -168,18 +214,16 @@ You use the SteamVR menu without VR controllers, with your gaze and the keyboard
 
 | What | Key on the PC | Button in the window “Goggles 3 VR” |
 |---|---|---|
-| Select an entry | look at it until the blue dot is on it, then press **Scroll Lock** | “Im Menü auswählen” (select in menu), presses after 3 seconds |
-| Open or close the menu | **Pause** | “Menü auf / zu” (menu open / close) |
+| Select an entry | look at it until the blue dot is on it, then press **Scroll Lock** | “Select in menu”, presses after 3 seconds |
+| Open or close the menu | **Pause** | “Menu open / close” |
 
 “Resume game” takes you back to the game. If the first press of **Scroll Lock** does nothing, press it again.
 
-## Settings
+## Settings file
 
-If the picture lags behind when you turn your head, raise **Vorausschau** (prediction) in the window. If it overshoots
-or jitters, lower it. The other settings are in
-`%LOCALAPPDATA%\Goggles3VR\goggles3\resources\settings\default.vrsettings`; close SteamVR before you change them:
-`fovDiagonal` (field of view in degrees), `ipdMeters` (distance between the eyes), `eyeHeight` (eye height) and
-`openWindow` (open the window automatically).
+Other settings are in `%LOCALAPPDATA%\Goggles3VR\goggles3\resources\settings\default.vrsettings`. Close SteamVR before you
+change them: `fovDiagonal` (field of view in degrees), `ipdMeters` (distance between the eyes), `eyeHeight` (eye height)
+and `openWindow` (open the window automatically).
 
 ## Troubleshooting
 

@@ -17,7 +17,7 @@
 using namespace vr;
 static const char *const SECTION = "driver_goggles3";
 static const int PORT = 47830;
-static constexpr double FPS = 60;
+enum Mode { THREE_D, SHARP, SHARP_100 };     // side by side 1280x720 per eye; both eyes see one picture of 1920x1080, at 60 or 100 Hz
 
 static void logf(const char *f, ...) {
     char b[600]; va_list a; va_start(a, f); int n = snprintf(b, sizeof b, "goggles3: "); vsnprintf(b + n, sizeof b - (size_t)n - 1, f, a); va_end(a);
@@ -33,15 +33,19 @@ public:
         ipd_ = s->GetFloat(SECTION, "ipdMeters", &e); if (e || ipd_ < .04f || ipd_ > .09f) ipd_ = .063f;
         eye_ = s->GetFloat(SECTION, "eyeHeight", &e); if (e || eye_ < .5f || eye_ > 2.5f) eye_ = 1.7f;
         float p = s->GetFloat(SECTION, "predictionMs", &e); prediction_ = e || p < 0 || p > 100 ? 40 : p;
+        float z = s->GetFloat(SECTION, "zoom", &e); zoom_ = e || !(z >= 1 && z <= 3) ? 1 : z;
+        int m = s->GetInt32(SECTION, "displayMode", &e); mode_ = e || m < 0 || m > 2 ? THREE_D : m;
+        rate_ = mode_ == SHARP_100 ? 100 : 60;             // SteamVR learns the rate once, when the headset appears
+        video_.setFlat(mode_ != THREE_D); video_.setZoom(zoom_);
         bool o = s->GetBool(SECTION, "openWindow", &e); open_ = e ? true : o;
         dir_ = dir;
         video_.log = [](const std::string &t) { logf("%s", t.c_str()); };
-        video_.onPicture = [this](const std::vector<uint8_t> &p) { picture(p); };
+        video_.onPicture = [this](const uint8_t *p, size_t n, int w, int h) { picture(p, n, w, h); };
         server_.onMessage = [this](const uint8_t *d, size_t n) { message(d, n); };
         server_.onClient = [this](bool on) {
             { std::lock_guard<std::mutex> l(cm_); credits_ = 2; }
             logf(on ? "window connected" : "window disconnected");
-            if (on) { char b[120]; snprintf(b, sizeof b, "{\"prediction\":%.0f,\"adapter\":\"%s\"}", prediction_.load(), clean(video_.adapter).c_str()); server_.text(b); }
+            if (on) { char b[400]; snprintf(b, sizeof b, "{\"prediction\":%.0f,\"mode\":%d,\"zoom\":%d,\"rate\":%.0f,\"adapter\":\"%s\"}", prediction_.load(), mode_.load(), (int)(zoom_ * 100 + .5f), rate_, clean(video_.adapter).c_str()); server_.text(b); }
         };
         if (!video_.start()) return false;
         if (!server_.start(PORT, dir + "\\resources\\index.html")) { logf("ERROR port %d is in use", PORT); video_.stop(); return false; }
@@ -63,7 +67,7 @@ public:
         p->SetStringProperty(c, Prop_TrackingFirmwareVersion_String, VERSION);
         p->SetFloatProperty(c, Prop_UserIpdMeters_Float, ipd_);
         p->SetFloatProperty(c, Prop_UserHeadToEyeDepthMeters_Float, 0);
-        p->SetFloatProperty(c, Prop_DisplayFrequency_Float, (float)FPS);
+        p->SetFloatProperty(c, Prop_DisplayFrequency_Float, (float)rate_);
         p->SetFloatProperty(c, Prop_SecondsFromVsyncToPhotons_Float, 0);   // head.h predicts instead
         p->SetUint64Property(c, Prop_CurrentUniverseId_Uint64, 47830);
         p->SetUint64Property(c, Prop_GraphicsAdapterLuid_Uint64, video_.luid);
@@ -84,12 +88,9 @@ public:
         p->SetStringProperty(c, Prop_ControllerType_String, "goggles3_hmd");
         p->SetStringProperty(c, Prop_InputProfilePath_String, "{goggles3}/input/goggles3_profile.json");
         for (auto *k : {&menu_, &select_}) if (EVRInputError e = VRDriverInput()->CreateBooleanComponent(c, k->path, &k->handle)) logf("ERROR %s: %d", k->path, (int)e);
-        HmdMatrix34_t l{}, r{}; for (int i = 0; i < 3; i++) l.m[i][i] = r.m[i][i] = 1;
-        l.m[0][3] = -ipd_ / 2; r.m[0][3] = ipd_ / 2;
-        VRServerDriverHost()->SetDisplayEyeToHead(id, l, r);
-        index_ = id; run_ = true; pace_ = seconds();
+        index_ = id; eyes(); run_ = true; pace_ = seconds();
         ticker_ = std::thread([this] { tick(); });
-        logf("headset active: %dx%d per eye, %.0f degrees, http://127.0.0.1:%d/", Video::W / 2, Video::H, fov_, PORT);
+        logf("headset active: mode %d, %.0f Hz, zoom %.2f, %.0f degrees, http://127.0.0.1:%d/", mode_.load(), rate_, zoom_.load(), fov_, PORT);
         return VRInitError_None;
     }
     void Deactivate() override { run_ = false; if (ticker_.joinable()) ticker_.join(); index_ = k_unTrackedDeviceIndexInvalid; }
@@ -103,11 +104,13 @@ public:
     DriverPose_t *GetPose(DriverPose_t *out) override { *out = pose(false); return out; }
 
     // ---- display
-    void GetWindowBounds(int32_t *x, int32_t *y, uint32_t *w, uint32_t *h) override { *x = *y = 0; *w = Video::W; *h = Video::H; }
+    void GetWindowBounds(int32_t *x, int32_t *y, uint32_t *w, uint32_t *h) override { *x = *y = 0; *w = 2560; *h = 720; }
     bool IsDisplayOnDesktop() override { return false; }
     bool IsDisplayRealDisplay() override { return false; }
-    void GetRecommendedRenderTargetSize(uint32_t *w, uint32_t *h) override { *w = 1920; *h = 1080; }   // 1.5 times the eye, for smooth edges
-    void GetEyeOutputViewport(EVREye e, uint32_t *x, uint32_t *y, uint32_t *w, uint32_t *h) override { *x = e == Eye_Left ? 0 : Video::W / 2; *y = 0; *w = Video::W / 2; *h = Video::H; }
+    void GetRecommendedRenderTargetSize(uint32_t *w, uint32_t *h) override {        // more than the screen shows, for smooth edges and for the zoom
+        float k = std::min((mode_ == THREE_D ? 120 : 160) * zoom_, 200.f); *w = (uint32_t)k * 16; *h = (uint32_t)k * 9;
+    }
+    void GetEyeOutputViewport(EVREye e, uint32_t *x, uint32_t *y, uint32_t *w, uint32_t *h) override { *x = e == Eye_Left ? 0 : 1280; *y = 0; *w = 1280; *h = 720; }
     void GetProjectionRaw(EVREye, float *l, float *r, float *t, float *b) override {
         float d = tanf(fov_ / 2 * 3.14159265f / 180) / sqrtf(16 * 16 + 9 * 9); *r = 16 * d; *l = -*r; *b = 9 * d; *t = -*b;
     }
@@ -123,12 +126,13 @@ public:
     void GetNextSwapTextureSetIndex(SharedTextureHandle_t h[2], uint32_t (*i)[2]) override { video_.nextIndex(h, i); }
     void SubmitLayer(const SubmitLayerPerEye_t (&e)[2]) override { video_.submit(e); }
     void Present(SharedTextureHandle_t sync) override {
-        bool take; { std::lock_guard<std::mutex> l(cm_); take = credits_ > 0 && server_.connected(); if (take) credits_--; }
+        bool take, off = rate_ > 60 && mode_ == THREE_D && (odd_ = !odd_);        // the 3D mode of the goggles ends at 60 Hz
+        { std::lock_guard<std::mutex> l(cm_); take = !off && credits_ > 0 && server_.connected(); if (take) credits_--; }
         if (!video_.present(sync, take) && take) { std::lock_guard<std::mutex> l(cm_); credits_++; }
         if (!presented_.exchange(true)) logf("first picture from SteamVR");
     }
     void PostPresent(const Throttling_t *) override {
-        double now = seconds(), step = 1 / FPS;
+        double now = seconds(), step = 1 / rate_;
         pace_ += step; if (pace_ < now) pace_ = now; if (pace_ > now + step) pace_ = now + step;
         while ((now = seconds()) < pace_) { double left = pace_ - now; if (left > .002) Sleep((DWORD)((left - .001) * 1000)); else Sleep(0); }
     }
@@ -139,10 +143,17 @@ private:
     Video video_; Server server_; Head head_; std::string dir_;
     std::atomic<bool> run_{false}, presented_{false}; std::atomic<uint32_t> index_{k_unTrackedDeviceIndexInvalid}; std::atomic<double> prediction_{40};
     std::thread ticker_; std::mutex hm_, cm_; int credits_ = 2; double lastPose_ = 0, pace_ = 0; uint32_t seq_ = 0; bool open_ = true, live_ = false;
+    std::atomic<int> mode_{THREE_D}; std::atomic<float> zoom_{1}; double rate_ = 60; bool odd_ = false;
     float fov_ = 44, ipd_ = .063f, eye_ = 1.7f;
 
     static std::string clean(const std::string &s) { std::string r; for (char c : s) if ((unsigned char)c >= 32 && c != '"' && c != '\\') r += c; return r; }
 
+    void eyes() {               // no distance between the eyes when both get the same picture
+        uint32_t i = index_; if (i == k_unTrackedDeviceIndexInvalid) return;
+        HmdMatrix34_t l{}, r{}; for (int k = 0; k < 3; k++) l.m[k][k] = r.m[k][k] = 1;
+        if (mode_ == THREE_D) { l.m[0][3] = -ipd_ / 2; r.m[0][3] = ipd_ / 2; }
+        VRServerDriverHost()->SetDisplayEyeToHead(i, l, r);
+    }
     DriverPose_t pose(bool predict) {
         std::lock_guard<std::mutex> l(hm_);
         DriverPose_t p{}; p.qWorldFromDriverRotation.w = p.qDriverFromHeadRotation.w = 1;
@@ -156,7 +167,7 @@ private:
     }
     void push(bool predict) { uint32_t i = index_; if (i == k_unTrackedDeviceIndexInvalid) return; auto p = pose(predict); VRServerDriverHost()->TrackedDevicePoseUpdated(i, p, sizeof p); }
 
-    // from the page: 1 pose (yaw, pitch, roll in degrees, goggles' clock in us), 2 a picture was taken, 3 prediction in ms, 4 click in SteamVR's menu, 5 open or close it
+    // from the page: 1 pose (yaw, pitch, roll in degrees, goggles' clock in us), 2 a picture was taken, 3 prediction in ms, 4 click in SteamVR's menu, 5 open or close it, 6 mode, 7 zoom in percent
     void message(const uint8_t *d, size_t n) {
         double v[4];
         if (n == 33 && d[0] == 1) {
@@ -169,11 +180,18 @@ private:
         else if (n == 9 && d[0] == 3) {
             memcpy(v, d + 1, 8); if (!(v[0] >= 0 && v[0] <= 100)) return;
             prediction_ = v[0]; VRSettings()->SetFloat(SECTION, "predictionMs", (float)v[0]);
+        } else if (n == 9 && d[0] == 6) {
+            memcpy(v, d + 1, 8); if (!(v[0] == THREE_D || v[0] == SHARP || v[0] == SHARP_100)) return;
+            mode_ = (int)v[0]; video_.setFlat(mode_ != THREE_D); eyes(); VRSettings()->SetInt32(SECTION, "displayMode", mode_);
+            logf("mode %d", mode_.load());
+        } else if (n == 9 && d[0] == 7) {
+            memcpy(v, d + 1, 8); if (!(v[0] >= 100 && v[0] <= 300)) return;
+            zoom_ = (float)v[0] / 100; video_.setZoom(zoom_); VRSettings()->SetFloat(SECTION, "zoom", zoom_);
         }
     }
-    void picture(const std::vector<uint8_t> &p) {
-        uint8_t h[16] = {'G', '3', 'V', 'F'}; uint32_t s = ++seq_, wh = Video::W | Video::H << 16; memcpy(h + 4, &s, 4); memcpy(h + 8, &wh, 4);
-        server_.send(h, 16, p.data(), p.size());
+    void picture(const uint8_t *p, size_t n, int w, int h16) {
+        uint8_t h[16] = {'G', '3', 'V', 'F'}; uint32_t s = ++seq_, wh = (uint32_t)w | (uint32_t)h16 << 16; memcpy(h + 4, &s, 4); memcpy(h + 8, &wh, 4);
+        server_.send(h, 16, p, n);
     }
     void tick() {
         GetAsyncKeyState(VK_SCROLL); GetAsyncKeyState(VK_PAUSE);      // forget what was pressed before
@@ -197,7 +215,7 @@ private:
     // and the switches against that only work for a freshly started browser.
     void window() {
         char local[MAX_PATH]; if (!GetEnvironmentVariableA("LOCALAPPDATA", local, sizeof local)) return;
-        char args[1200]; snprintf(args, sizeof args, "--app=http://127.0.0.1:%d/ --user-data-dir=\"%s\\Goggles3VR\\browser\" --window-size=760,720 --no-first-run --no-default-browser-check "
+        char args[1200]; snprintf(args, sizeof args, "--app=http://127.0.0.1:%d/ --user-data-dir=\"%s\\Goggles3VR\\browser\" --window-size=760,900 --no-first-run --no-default-browser-check "
             "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling", PORT, local);
         for (const char *b : {"chrome.exe", "msedge.exe"})
             if ((INT_PTR)ShellExecuteA(nullptr, "open", b, args, nullptr, SW_SHOWNORMAL) > 32) { logf("opened %s", b); return; }

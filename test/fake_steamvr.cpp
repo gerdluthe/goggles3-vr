@@ -31,10 +31,10 @@ struct Props : IVRProperties {
 } props;
 struct Sett : IVRSettings {
     std::map<std::string, float> f;
-    const char *GetSettingsErrorNameFromEnum(EVRSettingsError) override { return ""; } void SetBool(const char *, const char *, bool, EVRSettingsError *) override {} void SetInt32(const char *, const char *, int32_t, EVRSettingsError *) override {}
+    const char *GetSettingsErrorNameFromEnum(EVRSettingsError) override { return ""; } void SetBool(const char *, const char *, bool, EVRSettingsError *) override {} void SetInt32(const char *, const char *k, int32_t v, EVRSettingsError *) override { printf("setting %s = %d\n", k, v); }
     void SetFloat(const char *, const char *k, float v, EVRSettingsError *) override { printf("setting %s = %.1f\n", k, v); f[k] = v; } void SetString(const char *, const char *, const char *, EVRSettingsError *) override {}
     bool GetBool(const char *, const char *, EVRSettingsError *e) override { if (e) *e = VRSettingsError_None; return false; }
-    int32_t GetInt32(const char *, const char *, EVRSettingsError *) override { return 0; } float GetFloat(const char *, const char *, EVRSettingsError *e) override { if (e) *e = VRSettingsError_UnsetSettingHasNoDefault; return 0; }
+    int32_t GetInt32(const char *, const char *, EVRSettingsError *e) override { if (e) *e = VRSettingsError_None; const char *m = getenv("MODE"); return m ? atoi(m) : 0; } float GetFloat(const char *, const char *, EVRSettingsError *e) override { if (e) *e = VRSettingsError_UnsetSettingHasNoDefault; return 0; }
     void GetString(const char *, const char *, char *v, uint32_t, EVRSettingsError *) override { *v = 0; } void RemoveSection(const char *, EVRSettingsError *) override {} void RemoveKeyInSection(const char *, const char *, EVRSettingsError *) override {}
 } sett;
 struct Logger : IVRDriverLog { void Log(const char *m) override { printf("LOG %s", m); fflush(stdout); } } logger;

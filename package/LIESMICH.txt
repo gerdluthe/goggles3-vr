@@ -3,7 +3,7 @@ Goggles 3 VR %VERSION% - DJI Goggles 3 als Headset fuer SteamVR
 
 Voraussetzungen
 - Goggles 3 mit tinkerglass 0.5.0-dev und dem Mod "PC Display" (vorher mit Goggles3-3D-Test.html pruefen)
-- SteamVR, HELI-X mit HELI-X_VR, Chrome oder Edge
+- SteamVR, ein Simulator wie HELI-X (HELI-X_VR) oder neXt, Chrome oder Edge
 
 Installieren
 1. ZIP vollstaendig entpacken.
@@ -24,8 +24,17 @@ SteamVR-Menue bedienen (ohne VR-Controller)
 - Mit der Maus: Knoepfe "Im Menue auswaehlen" (drueckt nach 3 Sekunden) und "Menue auf / zu".
 - "Spiel fortsetzen" fuehrt zurueck zu HELI-X.
 
+Bild einstellen (im Fenster "Goggles 3 VR", auch im Flug)
+- Modus "3D": 1280 x 720 pro Auge, echtes 3D. "Scharf": Full HD, beide Augen gleich.
+  "Scharf mit 100 Hz": dazu fluessiger. Nach dem Wechsel zu oder von 100 Hz SteamVR und den
+  Simulator einmal neu starten.
+- Zoom holt den Heli naeher heran.
+- Qualitaet: mehr macht schnelle Schwenks sauberer. Bei Ruckeln wieder heruntergehen.
+- Vorausschau: bei nachschwimmendem Bild erhoehen, bei Zittern senken.
+- Oben rechts laesst sich die Sprache auf Englisch stellen.
+
 Einstellungen
-Die Vorausschau steht im Fenster. Der Rest steht in
+Diese Werte stehen in der Datei
 %LOCALAPPDATA%\Goggles3VR\goggles3\resources\settings\default.vrsettings
 (SteamVR vorher beenden): fovDiagonal (Sichtfeld in Grad), ipdMeters (Augenabstand),
 eyeHeight (Augenhoehe), openWindow (Fenster von selbst oeffnen).
@@ -48,11 +57,11 @@ OpenVR-Schnittstelle (BSD-3-Clause, Valve); der Ablauf folgt ALVR (MIT). Quellco
 ==========================================================
 ENGLISH
 ==========================================================
-The program and its buttons are in German; the English meaning is given in brackets.
+The window is in English or German; you can switch at its top right.
 
 Requirements
 - Goggles 3 with tinkerglass 0.5.0-dev and the mod "PC Display" (check first with Goggles3-3D-Test.html)
-- SteamVR, HELI-X with HELI-X_VR, Chrome or Edge
+- SteamVR, a simulator such as HELI-X (HELI-X_VR) or neXt, Chrome or Edge
 
 Install
 1. Unpack the ZIP completely.
@@ -62,7 +71,7 @@ Fly
 1. Connect your transmitter to the PC. Turn the goggles on, wait for their menu, connect them by USB-C.
 2. Close the tinkerglass app and the 3D test in the browser.
 3. Start HELI-X_VR. SteamVR starts with it, and shortly after the window "Goggles 3 VR" opens.
-4. The first time, click "Brille verbinden" (connect goggles) there. After that it connects by itself.
+4. The first time, click "Connect goggles" there. After that it connects by itself.
 5. Look straight ahead and press OK on the goggles: this centers the view.
 The window may stay behind HELI-X, but must not be closed.
 
@@ -70,12 +79,19 @@ Using the SteamVR menu (without VR controllers)
 - Select: look at an entry until the blue dot is on it, then press Scroll Lock on the PC.
   If the first press does nothing, press it again.
 - Open and close: Pause key.
-- With the mouse: buttons "Im Menue auswaehlen" (select in menu, presses after 3 seconds)
-  and "Menue auf / zu" (menu open / close).
+- With the mouse: buttons "Select in menu" (presses after 3 seconds) and "Menu open / close".
 - "Resume game" takes you back to HELI-X.
 
+Adjust the picture (in the window "Goggles 3 VR", also while you fly)
+- Mode "3D": 1280 x 720 per eye, real 3D. "Sharp": Full HD, both eyes see the same.
+  "Sharp, 100 Hz": smoother as well. After changing to or from 100 Hz, restart SteamVR and the
+  simulator once.
+- Zoom brings the helicopter closer.
+- Quality: more makes quick turns cleaner. If the picture stutters, go lower.
+- Prediction: if the picture lags behind, go higher; if it jitters, go lower.
+
 Settings
-"Vorausschau" (prediction) is in the window. The rest is in
+These settings are in the file
 %LOCALAPPDATA%\Goggles3VR\goggles3\resources\settings\default.vrsettings
 (close SteamVR first): fovDiagonal (field of view in degrees), ipdMeters (distance between the
 eyes), eyeHeight (eye height), openWindow (open the window automatically).

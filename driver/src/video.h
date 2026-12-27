@@ -1,4 +1,5 @@
-// The compositor's layers for both eyes -> one side-by-side NV12 picture in main memory.
+// The compositor's layers for both eyes -> one NV12 picture in main memory: side by side (3D), or the
+// left eye alone at the full size of the goggles' screens (flat).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 #include <d3d11_4.h>
@@ -30,12 +31,14 @@ float4 chroma(V i) : SV_Target { float3 c = t.Sample(s, i.u).rgb; float y = dot(
 
 class Video {
 public:
-    static constexpr int W = 2560, H = 720, SLOTS = 3, LAYERS = 16;
+    static constexpr int SLOTS = 3, LAYERS = 16;
+    static int width(bool flat) { return flat ? 1920 : 2560; }
+    static int height(bool flat) { return flat ? 1080 : 720; }
     using Set = vr::IVRDriverDirectModeComponent::SwapTextureSet_t;
     using Desc = vr::IVRDriverDirectModeComponent::SwapTextureSetDesc_t;
     using Eye = vr::IVRDriverDirectModeComponent::SubmitLayerPerEye_t;
     std::function<void(const std::string &)> log;
-    std::function<void(const std::vector<uint8_t> &)> onPicture;   // on the reader thread
+    std::function<void(const uint8_t *, size_t, int, int)> onPicture;   // on the reader thread
     uint64_t luid = 0; std::string adapter;
 
     bool start() {
@@ -49,7 +52,7 @@ public:
         if (FAILED(hr)) hr = D3D11CreateDevice(a.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, want + 1, 1, D3D11_SDK_VERSION, &dev_, &got, &ctx_);
         if (FAILED(hr)) return fail("D3D11CreateDevice", hr);
         Com<ID3D10Multithread> mt; if (SUCCEEDED(ctx_.As(&mt))) mt->SetMultithreadProtected(TRUE);
-        if (!shaders() || !targets()) return false;
+        if (!shaders() || !targets(out_[0], width(false), height(false)) || !targets(out_[1], width(true), height(true)) || !states()) return false;
         run_ = true; reader_ = std::thread([this] { read(); });
         log("graphics adapter: " + adapter);
         return true;
@@ -107,6 +110,9 @@ public:
     }
     void submit(const Eye (&e)[2]) { std::lock_guard<std::mutex> l(m_); if (n_ < LAYERS) { layers_[n_][0] = e[0]; layers_[n_][1] = e[1]; n_++; } }
 
+    void setFlat(bool on) { std::lock_guard<std::mutex> l(m_); flat_ = on; }
+    void setZoom(float z) { std::lock_guard<std::mutex> l(m_); zoom_ = z; }
+
     // wanted: somebody can take a picture now
     bool present(vr::SharedTextureHandle_t sync, bool wanted) {
         std::lock_guard<std::mutex> l(m_);
@@ -121,7 +127,7 @@ public:
             int slot = -1;
             { std::lock_guard<std::mutex> q(qm_); for (int i = 0; i < SLOTS; i++) if (!busy_[i]) { slot = i; busy_[i] = true; break; } }
             if (slot >= 0) {
-                compose(n); convert(slot); ctx_->Flush(); ok = true;
+                Target &t = out_[flat_]; compose(t, n); convert(t, slot); of_[slot] = &t; ctx_->Flush(); ok = true;
                 { std::lock_guard<std::mutex> q(qm_); queue_.push_back(slot); } qcv_.notify_one();
             }
         }
@@ -131,10 +137,14 @@ public:
 
 private:
     struct Textures { uint32_t pid; Com<ID3D11Texture2D> tex[3]; HANDLE handle[3]{}; int index = 0; };
+    struct Target {
+        int w = 0, h = 0; Com<ID3D11Texture2D> pic, y, uv, sy[SLOTS], suv[SLOTS];
+        Com<ID3D11RenderTargetView> picSrgb, picRaw, yv, uvv; Com<ID3D11ShaderResourceView> picSrv;
+    };
     struct View { Com<ID3D11ShaderResourceView> v; bool srgb; };
     Com<ID3D11Device> dev_; Com<ID3D11DeviceContext> ctx_;
     Com<ID3D11VertexShader> vs_; Com<ID3D11PixelShader> layer_, luma_, chroma_; Com<ID3D11SamplerState> samp_; Com<ID3D11BlendState> blend_; Com<ID3D11RasterizerState> raster_; Com<ID3D11Buffer> cb_;
-    Com<ID3D11Texture2D> pic_, y_, uv_, resolve_, sy_[SLOTS], suv_[SLOTS]; Com<ID3D11RenderTargetView> picSrgb_, picRaw_, yv_, uvv_; Com<ID3D11ShaderResourceView> picSrv_;
+    Target out_[2], *of_[SLOTS]{}; bool flat_ = false; float zoom_ = 1; Com<ID3D11Texture2D> resolve_;
     std::mutex m_, qm_; std::condition_variable qcv_; std::vector<int> queue_; bool busy_[SLOTS]{}; bool run_ = false; std::thread reader_;
     std::map<HANDLE, std::shared_ptr<Textures>> sets_; std::map<HANDLE, View> views_; Com<ID3D11Texture2D> sync_; HANDLE syncHandle_ = nullptr;
     Eye layers_[LAYERS][2]; int n_ = 0;
@@ -161,18 +171,22 @@ private:
         if (staging) { t.Usage = D3D11_USAGE_STAGING; t.CPUAccessFlags = D3D11_CPU_ACCESS_READ; } else t.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
         Com<ID3D11Texture2D> r; HRESULT hr = dev_->CreateTexture2D(&t, nullptr, &r); if (FAILED(hr)) fail("texture", hr); return r;
     }
-    bool targets() {
-        pic_ = tex(W, H, DXGI_FORMAT_R8G8B8A8_TYPELESS, false); y_ = tex(W, H, DXGI_FORMAT_R8_UNORM, false); uv_ = tex(W / 2, H / 2, DXGI_FORMAT_R8G8_UNORM, false);
-        if (!pic_ || !y_ || !uv_) return false;
-        for (int i = 0; i < SLOTS; i++) { sy_[i] = tex(W, H, DXGI_FORMAT_R8_UNORM, true); suv_[i] = tex(W / 2, H / 2, DXGI_FORMAT_R8G8_UNORM, true); if (!sy_[i] || !suv_[i]) return false; }
+    bool targets(Target &o, int W, int H) {
+        o.w = W; o.h = H;
+        o.pic = tex(W, H, DXGI_FORMAT_R8G8B8A8_TYPELESS, false); o.y = tex(W, H, DXGI_FORMAT_R8_UNORM, false); o.uv = tex(W / 2, H / 2, DXGI_FORMAT_R8G8_UNORM, false);
+        if (!o.pic || !o.y || !o.uv) return false;
+        for (int i = 0; i < SLOTS; i++) { o.sy[i] = tex(W, H, DXGI_FORMAT_R8_UNORM, true); o.suv[i] = tex(W / 2, H / 2, DXGI_FORMAT_R8G8_UNORM, true); if (!o.sy[i] || !o.suv[i]) return false; }
         D3D11_RENDER_TARGET_VIEW_DESC r{}; r.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
-        r.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; HRESULT hr = dev_->CreateRenderTargetView(pic_.Get(), &r, &picSrgb_);
-        r.Format = DXGI_FORMAT_R8G8B8A8_UNORM; if (SUCCEEDED(hr)) hr = dev_->CreateRenderTargetView(pic_.Get(), &r, &picRaw_);
+        r.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; HRESULT hr = dev_->CreateRenderTargetView(o.pic.Get(), &r, &o.picSrgb);
+        r.Format = DXGI_FORMAT_R8G8B8A8_UNORM; if (SUCCEEDED(hr)) hr = dev_->CreateRenderTargetView(o.pic.Get(), &r, &o.picRaw);
         D3D11_SHADER_RESOURCE_VIEW_DESC s{}; s.Format = DXGI_FORMAT_R8G8B8A8_UNORM; s.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D; s.Texture2D.MipLevels = 1;
-        if (SUCCEEDED(hr)) hr = dev_->CreateShaderResourceView(pic_.Get(), &s, &picSrv_);
-        if (SUCCEEDED(hr)) hr = dev_->CreateRenderTargetView(y_.Get(), nullptr, &yv_);
-        if (SUCCEEDED(hr)) hr = dev_->CreateRenderTargetView(uv_.Get(), nullptr, &uvv_);
-        D3D11_SAMPLER_DESC sd{}; sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR; sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP; sd.MaxLOD = D3D11_FLOAT32_MAX; sd.ComparisonFunc = D3D11_COMPARISON_NEVER; sd.MaxAnisotropy = 1;
+        if (SUCCEEDED(hr)) hr = dev_->CreateShaderResourceView(o.pic.Get(), &s, &o.picSrv);
+        if (SUCCEEDED(hr)) hr = dev_->CreateRenderTargetView(o.y.Get(), nullptr, &o.yv);
+        if (SUCCEEDED(hr)) hr = dev_->CreateRenderTargetView(o.uv.Get(), nullptr, &o.uvv);
+        return SUCCEEDED(hr) || fail("render targets", hr);
+    }
+    bool states() {
+        HRESULT hr = S_OK; D3D11_SAMPLER_DESC sd{}; sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR; sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP; sd.MaxLOD = D3D11_FLOAT32_MAX; sd.ComparisonFunc = D3D11_COMPARISON_NEVER; sd.MaxAnisotropy = 1;
         if (SUCCEEDED(hr)) hr = dev_->CreateSamplerState(&sd, &samp_);
         D3D11_BLEND_DESC bd{}; auto &t = bd.RenderTarget[0]; t.BlendEnable = TRUE; t.SrcBlend = D3D11_BLEND_SRC_ALPHA; t.DestBlend = D3D11_BLEND_INV_SRC_ALPHA; t.BlendOp = t.BlendOpAlpha = D3D11_BLEND_OP_ADD; t.SrcBlendAlpha = D3D11_BLEND_ONE; t.DestBlendAlpha = D3D11_BLEND_ZERO; t.RenderTargetWriteMask = 15;
         if (SUCCEEDED(hr)) hr = dev_->CreateBlendState(&bd, &blend_);
@@ -180,7 +194,7 @@ private:
         if (SUCCEEDED(hr)) hr = dev_->CreateRasterizerState(&rd, &raster_);
         D3D11_BUFFER_DESC cd{}; cd.ByteWidth = 16; cd.Usage = D3D11_USAGE_DEFAULT; cd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
         if (SUCCEEDED(hr)) hr = dev_->CreateBuffer(&cd, nullptr, &cb_);
-        return SUCCEEDED(hr) || fail("render targets", hr);
+        return SUCCEEDED(hr) || fail("render states", hr);
     }
     static DXGI_FORMAT typed(DXGI_FORMAT f) {
         switch (f) {
@@ -219,31 +233,33 @@ private:
         ctx_->IASetInputLayout(nullptr); ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP); ctx_->RSSetState(raster_.Get());
         ctx_->VSSetShader(vs_.Get(), nullptr, 0); ctx_->VSSetConstantBuffers(0, 1, cb_.GetAddressOf()); ctx_->PSSetSamplers(0, 1, samp_.GetAddressOf());
     }
-    void compose(int n) {
-        state(); const float black[4] = {0, 0, 0, 1}; ctx_->ClearRenderTargetView(picRaw_.Get(), black);
+    void compose(Target &o, int n) {
+        state(); const float black[4] = {0, 0, 0, 1}; ctx_->ClearRenderTargetView(o.picRaw.Get(), black);
         for (int i = 0; i < n; i++) {
             ctx_->OMSetBlendState(i ? blend_.Get() : nullptr, nullptr, 0xffffffff);     // the scene's alpha means nothing
-            for (int e = 0; e < 2; e++) {
+            for (int e = 0; e < (flat_ ? 1 : 2); e++) {
                 bool srgb; auto *v = view((HANDLE)(uintptr_t)layers_[i][e].hTexture, srgb); if (!v) continue;
-                auto &b = layers_[i][e].bounds; const float uv[4] = {b.uMin, b.vMin, b.uMax, b.vMax};
-                quad(layer_.Get(), v, srgb ? picSrgb_.Get() : picRaw_.Get(), (float)(e * W / 2), 0, W / 2, H, uv);
+                auto &b = layers_[i][e].bounds; const float u = (b.uMin + b.uMax) / 2, v0 = (b.vMin + b.vMax) / 2, du = (b.uMax - b.uMin) / 2 / zoom_, dv = (b.vMax - b.vMin) / 2 / zoom_;
+                const float uv[4] = {u - du, v0 - dv, u + du, v0 + dv}; const float w = flat_ ? o.w : o.w / 2;       // zoom: the middle of the picture
+                quad(layer_.Get(), v, srgb ? o.picSrgb.Get() : o.picRaw.Get(), e * w, 0, w, (float)o.h, uv);
             }
         }
     }
-    void convert(int slot) {
+    void convert(Target &o, int slot) {
         const float uv[4] = {0, 0, 1, 1}; ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-        quad(luma_.Get(), picSrv_.Get(), yv_.Get(), 0, 0, W, H, uv); quad(chroma_.Get(), picSrv_.Get(), uvv_.Get(), 0, 0, W / 2, H / 2, uv);
+        quad(luma_.Get(), o.picSrv.Get(), o.yv.Get(), 0, 0, (float)o.w, (float)o.h, uv); quad(chroma_.Get(), o.picSrv.Get(), o.uvv.Get(), 0, 0, o.w / 2.f, o.h / 2.f, uv);
         ID3D11ShaderResourceView *none = nullptr; ctx_->PSSetShaderResources(0, 1, &none); ctx_->OMSetRenderTargets(0, nullptr, nullptr);
-        ctx_->CopyResource(sy_[slot].Get(), y_.Get()); ctx_->CopyResource(suv_[slot].Get(), uv_.Get());
+        ctx_->CopyResource(o.sy[slot].Get(), o.y.Get()); ctx_->CopyResource(o.suv[slot].Get(), o.uv.Get());
     }
     void read() {
-        std::vector<uint8_t> buf((size_t)W * H * 3 / 2);
+        std::vector<uint8_t> buf((size_t)width(true) * height(true) * 3 / 2);
         for (;;) {
-            int slot;
-            { std::unique_lock<std::mutex> l(qm_); qcv_.wait(l, [&] { return !run_ || !queue_.empty(); }); if (!run_) return; slot = queue_.front(); queue_.erase(queue_.begin()); }
-            bool ok = copy(sy_[slot].Get(), buf.data(), W, H) && copy(suv_[slot].Get(), buf.data() + (size_t)W * H, W, H / 2);
+            int slot; Target *o;
+            { std::unique_lock<std::mutex> l(qm_); qcv_.wait(l, [&] { return !run_ || !queue_.empty(); }); if (!run_) return; slot = queue_.front(); queue_.erase(queue_.begin()); o = of_[slot]; }
+            const int W = o->w, H = o->h;
+            bool ok = copy(o->sy[slot].Get(), buf.data(), W, H) && copy(o->suv[slot].Get(), buf.data() + (size_t)W * H, W, H / 2);
             { std::lock_guard<std::mutex> l(qm_); busy_[slot] = false; }
-            if (ok) onPicture(buf);
+            if (ok) onPicture(buf.data(), (size_t)W * H * 3 / 2, W, H);
         }
     }
     bool copy(ID3D11Texture2D *t, uint8_t *to, int bytes, int rows) {
