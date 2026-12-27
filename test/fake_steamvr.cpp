@@ -73,6 +73,7 @@ int main(int argc, char **argv) {
     // left blue, right red, a white bar 40 px further right for the left eye; upper left corner green. Alpha 0, as apps deliver it
     for (int s = 0; s < 2; s++) for (int i = 0; i < 3; i++) fill(eye[s].rSharedTextureHandles[i], w, h, [&](uint32_t x, uint32_t y) -> uint32_t { if (x < 200 && y < 200) return 0x0000ff00; uint32_t c = 900 + (s ? 0 : 60); if (x >= c && x < c + 60) return 0x00ffffff; return s ? 0x001f1f7a : 0x00783a0b; });
     for (int i = 0; i < 3; i++) fill(over.rSharedTextureHandles[i], 512, 512, [](uint32_t x, uint32_t y) -> uint32_t { return x > 384 && y > 384 ? 0x80ffffff : 0; });   // half white, lower right
+    bool empty = getenv("EMPTY") != nullptr;
     LARGE_INTEGER f, a, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&a); int n = 0, ps = 0; double next = 1, worst = 0, prev = 0;
     for (;;) {
         uint32_t ix[2]; SharedTextureHandle_t hs[2] = {eye[0].rSharedTextureHandles[0], eye[1].rSharedTextureHandles[0]}; dm->GetNextSwapTextureSetIndex(hs, &ix);
@@ -81,6 +82,7 @@ int main(int argc, char **argv) {
         if (!quiet) dm->SubmitLayer(le);
         for (int s = 0; s < 2; s++) le[s].hTexture = over.rSharedTextureHandles[0];
         if (!quiet) dm->SubmitLayer(le);
+        if (empty) dm->Present(0);                       // a present without layers before every real one
         dm->Present(0); IVRDriverDirectModeComponent::Throttling_t th{}; dm->PostPresent(&th); p->RunFrame(); n++;
         QueryPerformanceCounter(&c); double now = double(c.QuadPart - a.QuadPart) / f.QuadPart; if (now - prev > worst) worst = now - prev; prev = now;
         if (now > next) { const auto &q = last.qRotation; double yaw = std::atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) * 57.2958; printf("t=%.0f presents/s %d poses/s %d longest %.1f ms  yaw(left+) %.1f  pos %.3f %.3f %.3f valid %d\n", now, n, poses - ps, worst * 1000, yaw, last.vecPosition[0], last.vecPosition[1], last.vecPosition[2], last.poseIsValid); n = 0; ps = poses; worst = 0; next += 1; }

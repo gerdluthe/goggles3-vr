@@ -40,7 +40,8 @@ function connect() {
   ws.onopen = () => { hadDriver = true; set("steam", ["verbunden, warte auf Bilder", "connected, waiting for pictures"]); log(["SteamVR-Treiber verbunden", "SteamVR driver connected"]); sync(); };
   ws.onmessage = (e) => {
     if (typeof e.data === "string") {
-      const m = JSON.parse(e.data) as { prediction: number; adapter: string; mode: number; zoom: number; rate: number };
+      const m = JSON.parse(e.data) as { note?: string; prediction: number; adapter: string; mode: number; zoom: number; rate: number };
+      if (m.note) return log(m.note);
       $<HTMLInputElement>("pred").value = String(m.prediction); $<HTMLInputElement>("zoom").value = String(m.zoom);
       mode = FORMATS[m.mode] ? m.mode : 0; steamRate = m.rate; labels(); log(["Grafikkarte: " + m.adapter, "Graphics card: " + m.adapter]);
       if (!wantStop) void auto();                          // now the mode is known
@@ -146,14 +147,31 @@ $("pred").oninput = () => { labels(); say(3, value("pred")); };
 $("zoom").oninput = () => { labels(); say(7, value("zoom")); };
 $("rate").oninput = () => labels();
 $("rate").onchange = () => { try { localStorage.setItem("mbps", String(value("rate"))); } catch { /* not kept */ } void session?.bitrate(value("rate") * 1e6); };
-/** Another picture size needs a new stream on the goggles: stop, then connect again. */
+/** Asked in the page: the browser's own confirm() would stop the pictures, and the goggles give up after 5 s. */
+const ask = () => new Promise<boolean>((ok) => {
+  const d = $<HTMLDialogElement>("ask");
+  d.returnValue = ""; d.onclose = () => ok(d.returnValue === "yes"); d.showModal();
+});
+/** Another picture size needs a new stream on the goggles. Leaving 3D the connection stays; on the way back the
+ *  goggles' screens can stay black, so there everything is closed and given time, as when the program starts anew. */
+const REST = 6;
 $("mode").onchange = async () => {
-  mode = Number($<HTMLSelectElement>("mode").value); say(6, mode); labels();
-  const f = FORMATS[mode], old = session?.format;
-  if (!old || (old.w === f.w && old.fps === f.fps)) return;
-  await session?.stop(SWITCH, true);
-  await auto();
+  const next = Number($<HTMLSelectElement>("mode").value), old = session?.format;
+  if (FORMATS[next].fps === 100 && !(await ask())) return labels();
+  mode = next; back = !!old?.flat && !FORMATS[next].flat; say(6, mode); labels();
+  const f = FORMATS[mode];
+  if (!session || (session.format.w === f.w && session.format.fps === f.fps)) return;
+  await session.stop(SWITCH, !back);
+  if (back) {
+    busy = true; sync();
+    for (let i = REST; i && ws; i--) { set("gog", [`3D startet in ${i} s …`, `3D starts in ${i} s …`]); await sleep(1000); }
+    // a fresh page with a fresh encoder; it connects by itself
+    if (ws) { try { sessionStorage.setItem("back", "1"); } catch { /* no hint then */ } return location.reload(); }
+    busy = false;
+  }
+  if (ws) await auto(); else sync();
 };
+let back = (() => { try { const b = sessionStorage.getItem("back"); sessionStorage.removeItem("back"); return !!b; } catch { return false; } })();                                          // 3D came after a flat mode
 let numbers: Stats | null = null;
 /** Everything on the page that depends on the language or on a value. */
 function labels() {
@@ -164,7 +182,8 @@ function labels() {
   $("predv").textContent = value("pred") + " ms"; $("ratev").textContent = value("rate") + " Mbit/s";
   $("zoomv").textContent = (value("zoom") / 100).toFixed(2).replace(".", isEnglish() ? "." : ",") + " ×";
   $<HTMLSelectElement>("mode").value = String(mode); $("modehelp").textContent = t(HELP_MODE[mode]);
-  const note: Text = !hadDriver || (mode === 2) === (steamRate === 100) ? "" : mode === 2
+  const black: Text = ["Bleibt das Bild in der Brille schwarz? Dann SteamVR und den Simulator beenden und neu starten. Der Modus 3D bleibt gespeichert.", "Do the goggles stay black? Then close SteamVR and the simulator and start them again. The 3D mode is kept."];
+  const note: Text = back && hadDriver ? black : !hadDriver || (mode === 2) === (steamRate === 100) ? "" : mode === 2
     ? ["Für 100 Hz bitte SteamVR und den Simulator einmal beenden und neu starten.", "For 100 Hz, close SteamVR and the simulator once and start them again."]
     : ["SteamVR läuft noch mit 100 Hz. Für ein gleichmäßiges Bild SteamVR und den Simulator einmal neu starten.", "SteamVR still runs at 100 Hz. For a smooth picture, restart SteamVR and the simulator once."];
   $("restart").textContent = t(note); $("restart").hidden = !note;

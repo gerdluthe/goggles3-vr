@@ -28,6 +28,8 @@ Bild einstellen (im Fenster "Goggles 3 VR", auch im Flug)
 - Modus "3D": 1280 x 720 pro Auge, echtes 3D. "Scharf": Full HD, beide Augen gleich.
   "Scharf mit 100 Hz": dazu fluessiger. Nach dem Wechsel zu oder von 100 Hz SteamVR und den
   Simulator einmal neu starten.
+- Bleibt das Bild nach dem Wechsel zurueck auf "3D" schwarz: SteamVR und den Simulator beenden
+  und neu starten. Der Modus bleibt gespeichert.
 - Zoom holt den Heli naeher heran.
 - Qualitaet: mehr macht schnelle Schwenks sauberer. Bei Ruckeln wieder heruntergehen.
 - Vorausschau: bei nachschwimmendem Bild erhoehen, bei Zittern senken.
@@ -86,6 +88,8 @@ Adjust the picture (in the window "Goggles 3 VR", also while you fly)
 - Mode "3D": 1280 x 720 per eye, real 3D. "Sharp": Full HD, both eyes see the same.
   "Sharp, 100 Hz": smoother as well. After changing to or from 100 Hz, restart SteamVR and the
   simulator once.
+- If the goggles stay black after changing back to "3D": close SteamVR and the simulator and start
+  them again. The mode is kept.
 - Zoom brings the helicopter closer.
 - Quality: more makes quick turns cleaner. If the picture stutters, go lower.
 - Prediction: if the picture lags behind, go higher; if it jitters, go lower.

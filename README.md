@@ -65,6 +65,9 @@ Alles im Fenster „Goggles 3 VR“, auch im laufenden Flug. Die Werte bleiben g
 | **Scharf** | 1920 × 1080, beide Augen gleich, 60 Hz | mehr Details, gut für Helis ab etwa 10 m Abstand |
 | **Scharf mit 100 Hz** | wie „Scharf“, 100 Hz | flüssigeres Bild, braucht mehr Leistung vom PC |
 
+**Zurück zu 3D:** Das dauert etwa 10 Sekunden. Bleibt das Bild in der Brille danach schwarz, SteamVR und den Simulator
+beenden und neu starten, der Modus bleibt gespeichert.
+
 Nach dem Wechsel zu oder von 100 Hz SteamVR und den Simulator einmal neu starten. Ein Neustart lohnt sich auch nach
 dem Wechsel zu „Scharf“ oder nach starkem Zoomen: Erst dann lässt SteamVR den Simulator passend fein rechnen.
 
@@ -195,6 +198,9 @@ Everything is in the window “Goggles 3 VR” and works while you fly. The valu
 | **3D** | 1280 × 720 per eye, 60 Hz | real 3D, best at close range |
 | **Sharp** | 1920 × 1080, the same for both eyes, 60 Hz | more detail, good for helicopters from about 10 m away |
 | **Sharp, 100 Hz** | like “Sharp”, 100 Hz | smoother picture, needs more power from the PC |
+
+**Back to 3D:** this takes about 10 seconds. If the goggles stay black after that, close SteamVR and the simulator and
+start them again; the mode is kept.
 
 After changing to or from 100 Hz, restart SteamVR and the simulator once. A restart also pays off after changing to
 “Sharp” or after zooming in a lot: only then does SteamVR let the simulator render finely enough.

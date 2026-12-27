@@ -126,13 +126,13 @@ public:
     void GetNextSwapTextureSetIndex(SharedTextureHandle_t h[2], uint32_t (*i)[2]) override { video_.nextIndex(h, i); }
     void SubmitLayer(const SubmitLayerPerEye_t (&e)[2]) override { video_.submit(e); }
     void Present(SharedTextureHandle_t sync) override {
-        bool take, off = rate_ > 60 && mode_ == THREE_D && (odd_ = !odd_);        // the 3D mode of the goggles ends at 60 Hz
-        { std::lock_guard<std::mutex> l(cm_); take = !off && credits_ > 0 && server_.connected(); if (take) credits_--; }
-        if (!video_.present(sync, take) && take) { std::lock_guard<std::mutex> l(cm_); credits_++; }
+        bool take; { std::lock_guard<std::mutex> l(cm_); take = credits_ > 0 && server_.connected(); if (take) credits_--; }
+        bool done = video_.present(sync, take); presents_++; if (done) pictures_++;
+        if (!done && take) { std::lock_guard<std::mutex> l(cm_); credits_++; }
         if (!presented_.exchange(true)) logf("first picture from SteamVR");
     }
     void PostPresent(const Throttling_t *) override {
-        double now = seconds(), step = 1 / rate_;
+        double now = seconds(), step = 1 / (mode_ == SHARP_100 ? rate_ : 60);      // the 3D mode of the goggles ends at 60 Hz, even if SteamVR was started for 100
         pace_ += step; if (pace_ < now) pace_ = now; if (pace_ > now + step) pace_ = now + step;
         while ((now = seconds()) < pace_) { double left = pace_ - now; if (left > .002) Sleep((DWORD)((left - .001) * 1000)); else Sleep(0); }
     }
@@ -143,7 +143,7 @@ private:
     Video video_; Server server_; Head head_; std::string dir_;
     std::atomic<bool> run_{false}, presented_{false}; std::atomic<uint32_t> index_{k_unTrackedDeviceIndexInvalid}; std::atomic<double> prediction_{40};
     std::thread ticker_; std::mutex hm_, cm_; int credits_ = 2; double lastPose_ = 0, pace_ = 0; uint32_t seq_ = 0; bool open_ = true, live_ = false;
-    std::atomic<int> mode_{THREE_D}; std::atomic<float> zoom_{1}; double rate_ = 60; bool odd_ = false;
+    std::atomic<int> mode_{THREE_D}; std::atomic<float> zoom_{1}; double rate_ = 60; std::atomic<int> presents_{0}, pictures_{0}; std::atomic<double> report_{0};
     float fov_ = 44, ipd_ = .063f, eye_ = 1.7f;
 
     static std::string clean(const std::string &s) { std::string r; for (char c : s) if ((unsigned char)c >= 32 && c != '"' && c != '\\') r += c; return r; }
@@ -183,7 +183,7 @@ private:
         } else if (n == 9 && d[0] == 6) {
             memcpy(v, d + 1, 8); if (!(v[0] == THREE_D || v[0] == SHARP || v[0] == SHARP_100)) return;
             mode_ = (int)v[0]; video_.setFlat(mode_ != THREE_D); eyes(); VRSettings()->SetInt32(SECTION, "displayMode", mode_);
-            logf("mode %d", mode_.load());
+            logf("mode %d", mode_.load()); presents_ = pictures_ = 0; report_ = seconds() + 20;
         } else if (n == 9 && d[0] == 7) {
             memcpy(v, d + 1, 8); if (!(v[0] >= 100 && v[0] <= 300)) return;
             zoom_ = (float)v[0] / 100; video_.setZoom(zoom_); VRSettings()->SetFloat(SECTION, "zoom", zoom_);
@@ -204,6 +204,10 @@ private:
             for (auto *k : {&menu_, &select_}) if (bool down = seconds() < k->until; down != k->down && k->handle) {
                 k->down = down; EVRInputError e = VRDriverInput()->UpdateBooleanComponent(k->handle, down, 0);
                 if (down || e) logf("%s pressed (%d)", k->path, (int)e);
+            }
+            if (double at = report_; at > 0 && seconds() > at) {       // for the window's log: does SteamVR still deliver after a change?
+                report_ = 0; char b[160]; snprintf(b, sizeof b, "{\"note\":\"mode %d: SteamVR %.0f Hz, %d presents, %d pictures in 20 s\"}", mode_.load(), rate_, presents_.load(), pictures_.load());
+                server_.text(b); logf("%s", b);
             }
             bool quiet; { std::lock_guard<std::mutex> l(hm_); quiet = seconds() - lastPose_ > .05; }
             if (quiet) push(false);
