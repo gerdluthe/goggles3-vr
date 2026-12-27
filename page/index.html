@@ -1,37 +1,83 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Goggles 3 VR</title>
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#16142e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23262350'/%3E%3Cpath d='M5 13a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-2.5a3 3 0 0 1-2.4-1.2L16 19l-2.1 2.8a3 3 0 0 1-2.4 1.2H9a4 4 0 0 1-4-4z' fill='%23ff9db8'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#12181c);--card:light-dark(#fff,#1b2329);--ink:light-dark(#152027,#e7edf0);--mute:light-dark(#566670,#9aabb5);--line:light-dark(#d3dbdf,#33404a);--acc:light-dark(#0b6b5f,#5fd4c4);--accink:light-dark(#fff,#06231f)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:820px;margin:0 auto;padding:20px 18px 32px;display:grid;gap:14px}h1{font-size:24px;margin:0;line-height:1.2}h2{font-size:17px;margin:0}.grow{flex:1}label{min-width:92px}p{margin:0}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}dt{color:var(--mute)}dd{margin:0;font-weight:650;overflow-wrap:anywhere}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}[hidden]{display:none!important}
-button{font:inherit;padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}button:hover{border-color:var(--acc)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}button.main{background:var(--acc);color:var(--accink);border-color:var(--acc)}
-select{font:inherit;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:inherit;max-width:100%}button[aria-pressed=true]{border-color:var(--acc);font-weight:650}header button{padding:4px 10px;font-size:14px}.note{font-size:14px;font-weight:650;color:light-dark(#8a5200,#ffc36b)}input[type=range]+b{min-width:74px;text-align:right}input[type=range]{flex:1;min-width:180px;accent-color:var(--acc)}dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:20px;max-width:440px}dialog form{display:grid;gap:14px}dialog::backdrop{background:rgb(0 0 0/.5)}canvas{width:100%;height:auto;background:#000;border-radius:6px;display:block}
-.good{color:light-dark(#176b35,#6fd68f)}.bad{color:light-dark(#a8281f,#ff9288)}.mute{color:var(--mute);font-size:14px}
-pre{margin:0;max-height:150px;overflow:auto;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-</style></head><body><main>
-<header class="row"><h1>Goggles 3 VR</h1><span class="grow"></span><button id="de" lang="de">Deutsch</button><button id="en" lang="en">English</button></header>
-<section><dl><dt>SteamVR</dt><dd id="steam"></dd><dt data-en="Goggles">Brille</dt><dd id="gog" role="status"></dd></dl>
-<div class="row"><button class="main" id="go" data-en="Connect goggles">Brille verbinden</button><button id="stop" hidden data-en="Disconnect goggles">Brille trennen</button><button id="center" hidden data-en="Center view">Blick zentrieren</button></div>
-<p class="mute" id="stats"></p></section>
-<canvas id="view" width="1280" height="360"></canvas>
+/* An evening at the airfield: night indigo, lavender writing, sunset pink for what you can do, cream for headings. */
+:root{color-scheme:dark;--night:#0e0d1f;--card:#191833;--raise:#242247;--line:#3a3766;--ink:#eceafb;--mute:#aca7d2;--pink:#ff9db8;--pinkink:#33101f;--cream:#fbf1c0;--mint:#7ce3b8;--warn:#ffb77a;--r:16px}
+*{box-sizing:border-box}html{background:var(--night)}
+body{margin:0;min-height:100vh;color:var(--ink);background:linear-gradient(#1b1938,var(--night) 620px);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+p,h1,h2{margin:0}[hidden]{display:none!important}
+.hero{position:relative;height:172px;overflow:hidden}.hero svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero div{position:relative;max-width:840px;margin:0 auto;padding:18px 20px;display:flex;align-items:flex-start;gap:12px}
+h1{font:700 32px/1.1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.02em;color:#fff}
+.lang{margin-left:auto;display:flex;padding:3px;border-radius:99px;background:#16142ecc}
+.lang button{border:0;border-radius:99px;padding:4px 12px;font-size:13px;background:none;color:var(--ink)}.lang button[aria-pressed=true]{background:var(--ink);color:#16142e;font-weight:650}
+main{position:relative;max-width:840px;margin:-34px auto 0;padding:0 20px 32px;display:grid;gap:16px}
+section,dialog{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}section{padding:18px;display:grid;gap:14px}
+h2{font-size:18px;font-weight:650;color:var(--cream)}
+.mute{color:var(--mute);font-size:13.5px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.state{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}.state div{background:var(--raise);border-radius:12px;padding:10px 14px}
+dt{color:var(--mute);font-size:13px}dd{margin:0;font-weight:650;overflow-wrap:anywhere;color:var(--ink)}
+dd::before{content:"";display:inline-block;width:9px;height:9px;border-radius:9px;background:#77729f;margin-right:8px}
+.good{color:var(--mint)}.good::before{background:var(--mint);box-shadow:0 0 10px var(--mint)}.bad{color:var(--warn)}.bad::before{background:var(--warn)}
+button{font:inherit;font-weight:600;padding:9px 18px;border-radius:99px;border:1px solid #5a5690;background:var(--raise);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--pink)}button.main{background:var(--pink);border-color:var(--pink);color:var(--pinkink)}button.main:hover{background:#ffb5c9}
+:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+.view{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#08070f}canvas{width:100%;height:auto;display:block}
+.view p{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute)}
+.stats{margin:0;display:grid;grid-template-columns:repeat(4,1fr);text-align:center}.stats div{padding:2px 8px;display:flex;flex-direction:column-reverse}.stats div+div{border-left:1px solid var(--line)}
+.stats dd{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}.stats dd::before{content:none}
+fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#100f24;border-radius:14px;padding:4px}
+fieldset label{position:relative;display:block;text-align:center;border-radius:11px;padding:9px 6px;cursor:pointer;line-height:1.3}
+fieldset label:hover{background:var(--raise)}fieldset b{display:block}fieldset span{font-size:12.5px;color:var(--mute)}
+fieldset input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+fieldset label:has(:checked){background:var(--pink);color:var(--pinkink)}fieldset label:has(:checked) span{color:#5c1f38}fieldset label:has(:focus-visible){outline:3px solid var(--cream);outline-offset:2px}
+fieldset:disabled{opacity:.55}fieldset:disabled *{cursor:default}
+.note{font-weight:600;color:var(--warn)}
+.slide{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}.slide label{font-weight:650}.slide b{font-variant-numeric:tabular-nums;color:var(--pink)}.slide>:nth-child(n+3){grid-column:1/-1}
+input[type=range]{appearance:none;width:100%;height:24px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--pink) var(--p,0%),#413e70 var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:20px;background:#fff;border:4px solid var(--pink)}
+input[type=range]:disabled{opacity:.5;cursor:default}
+kbd{font:600 12.5px/1 inherit;font-family:inherit;padding:2px 8px;border-radius:6px;background:var(--raise);border:1px solid #5a5690;border-bottom-width:2px;color:var(--ink)}
+pre{margin:0;max-height:160px;overflow:auto;border-radius:12px;background:#100f24;padding:12px;font:12.5px/1.5 ui-monospace,Consolas,monospace;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-color:#5a5690 transparent}
+dialog{color:var(--ink);padding:24px;max-width:460px}dialog form{display:grid;gap:16px}dialog::backdrop{background:#080716cc}
+@media(max-width:560px){.stats{grid-template-columns:1fr 1fr;gap:10px 0}.stats div:nth-child(3){border:0}.state{grid-template-columns:1fr}fieldset{grid-template-columns:1fr}}
+</style></head><body>
+<header class="hero">
+<svg viewBox="0 0 800 172" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#241f52"/><stop offset=".42" stop-color="#6b3a7d"/><stop offset=".74" stop-color="#e8708f"/><stop offset="1" stop-color="#ffc58f"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff3c4"/><stop offset="1" stop-color="#ffb08a"/></linearGradient>
+<linearGradient id="field" x2="0" y2="1"><stop stop-color="#2a2150"/><stop offset="1" stop-color="#1b1938"/></linearGradient></defs>
+<path fill="url(#sky)" d="M-800 0h2400v172H-800z"/>
+<circle cx="560" cy="112" r="72" fill="#ffd9a0" opacity=".18"/><circle cx="560" cy="112" r="44" fill="url(#sun)"/>
+<path fill="#ffd3c4" opacity=".28" d="M90 74h150a4 4 0 0 1 0 8H90a4 4 0 0 1 0-8zm60 14h170a3 3 0 0 1 0 6H150a3 3 0 0 1 0-6zM640 58h130a4 4 0 0 1 0 8H640a4 4 0 0 1 0-8z"/>
+<path fill="#4a2a66" d="M-800 172v-44q40-10 80-2t90-6 110 4 90-8 100 6 80-4 90 6 100-8q50-10 90 2 40-14 86-4 44-12 92 0 60-10 104 4 50-12 98-2 46-10 96 2 60-10 110 0t110-4 120 6 134-4 130 6v50z"/>
+<path fill="url(#field)" d="M-800 172v-28q800-14 2400 0v28z"/>
+<g transform="rotate(-4 430 80) translate(66 1) scale(.84)"><g fill="#15122b"><path d="M352 84c4-15 20-23 39-23 16 0 27 5 32 12l78 4 9-17h8l-3 22 5 13h-8l-7-10-80 6c-6 9-18 14-34 14-24 0-42-8-39-21z"/>
+<path d="M388 51h6v12h-6z"/><rect x="282" y="48" width="218" height="3.5" rx="1.7"/><rect x="380" y="45" width="22" height="7" rx="3"/>
+<path d="M374 103h4l-5 15h-4zM408 103h4l5 15h-4z"/><path d="M350 113q3 5 10 5h72v4h-73q-9 0-12-7z"/></g>
+<ellipse cx="513" cy="78" rx="13" ry="13" fill="none" stroke="#15122b" stroke-width="2" opacity=".55"/>
+<path fill="#ff9db8" d="M357 82c5-10 15-15 28-16l-6 15c-7 3-15 3-22 1z"/></g>
+</svg>
+<div><h1>Goggles 3 VR</h1><span class="lang"><button id="de" lang="de">Deutsch</button><button id="en" lang="en">English</button></span></div>
+</header>
+<main>
+<section><dl class="state"><div><dt>SteamVR</dt><dd id="steam"></dd></div><div><dt data-en="Goggles">Brille</dt><dd id="gog" role="status"></dd></div></dl>
+<div class="row"><button class="main" id="go" data-en="Connect goggles">Brille verbinden</button><button id="center" hidden data-en="Center view">Blick zentrieren</button><button id="stop" hidden data-en="Disconnect goggles">Brille trennen</button></div></section>
+<div class="view"><canvas id="view" width="1280" height="360"></canvas><p id="empty" data-en="The picture appears here as soon as SteamVR runs.">Hier erscheint das Bild, sobald SteamVR läuft.</p></div>
+<dl class="stats" id="stats" hidden><div><dt data-en="frames per second">Bilder pro Sekunde</dt><dd id="s1"></dd></div><div><dt>Mbit/s</dt><dd id="s2"></dd></div><div><dt data-en="ms to the display">ms bis zur Anzeige</dt><dd id="s3"></dd></div><div><dt data-en="dropped">verworfen</dt><dd id="s4"></dd></div></dl>
 <section><h2 data-en="Picture">Bild</h2>
-<div class="row"><label for="mode" data-en="Mode">Modus</label><select id="mode"><option value="0" data-en="3D (1280 × 720 per eye)">3D (1280 × 720 pro Auge)</option><option value="1" data-en="Sharp (Full HD, no 3D)">Scharf (Full HD, ohne 3D)</option><option value="2" data-en="Sharp, 100 Hz (Full HD, no 3D)">Scharf mit 100 Hz (Full HD, ohne 3D)</option></select></div>
+<fieldset id="mode" aria-label="Modus"><label><input type="radio" name="mode" value="0" checked><b>3D</b><span data-en="1280 × 720 per eye">1280 × 720 pro Auge</span></label><label><input type="radio" name="mode" value="1"><b data-en="Sharp">Scharf</b><span data-en="Full HD, no 3D">Full HD, ohne 3D</span></label><label><input type="radio" name="mode" value="2"><b data-en="Sharp, 100 Hz">Scharf mit 100 Hz</b><span data-en="Full HD, no 3D">Full HD, ohne 3D</span></label></fieldset>
 <p class="mute" id="modehelp"></p><p class="note" id="restart" hidden></p>
-<div class="row"><label for="zoom">Zoom</label><input type="range" id="zoom" min="100" max="300" step="5" value="100"><b id="zoomv"></b></div>
-<p class="mute" data-en="Brings the helicopter closer. You see less around it, and the picture moves faster than your head.">Holt den Heli näher heran. Du siehst weniger Umgebung, und das Bild bewegt sich schneller als dein Kopf.</p>
-<div class="row"><label for="rate" data-en="Quality">Qualität</label><input type="range" id="rate" min="10" max="80" step="5" value="25"><b id="ratev"></b></div>
-<p class="mute" data-en="More makes grass and trees cleaner when you turn quickly. If the picture stutters or frames are dropped, go lower.">Mehr macht Gras und Bäume bei schnellen Schwenks sauberer. Ruckelt das Bild oder steigt „verworfen“, geh wieder herunter.</p>
-<div class="row"><label for="pred" data-en="Prediction">Vorausschau</label><input type="range" id="pred" min="0" max="80" step="5" value="40"><b id="predv"></b></div>
-<p class="mute" data-en="If the picture lags behind when you turn your head, go higher. If it overshoots or jitters, go lower.">Schwimmt das Bild beim Kopfdrehen hinterher, erhöhe den Wert. Schießt es über oder zittert, senke ihn.</p></section>
+<div class="slide"><label for="zoom">Zoom</label><b id="zoomv"></b><input type="range" id="zoom" min="100" max="300" step="5" value="100"><p class="mute" data-en="Brings the helicopter closer. You see less around it, and the picture moves faster than your head.">Holt den Heli näher heran. Du siehst weniger Umgebung, und das Bild bewegt sich schneller als dein Kopf.</p></div>
+<div class="slide"><label for="rate" data-en="Quality">Qualität</label><b id="ratev"></b><input type="range" id="rate" min="10" max="80" step="5" value="25"><p class="mute" data-en="More makes grass and trees cleaner when you turn quickly. If the picture stutters or frames are dropped, go lower.">Mehr macht Gras und Bäume bei schnellen Schwenks sauberer. Ruckelt das Bild oder steigt „verworfen“, geh wieder herunter.</p></div>
+<div class="slide"><label for="pred" data-en="Prediction">Vorausschau</label><b id="predv"></b><input type="range" id="pred" min="0" max="80" step="5" value="40"><p class="mute" data-en="If the picture lags behind when you turn your head, go higher. If it overshoots or jitters, go lower.">Schwimmt das Bild beim Kopfdrehen hinterher, erhöhe den Wert. Schießt es über oder zittert, senke ihn.</p></div></section>
 <section id="menus" hidden><h2 data-en="SteamVR menu">SteamVR-Menü</h2>
-<div class="row"><button id="select">Im Menü auswählen</button><button id="menu" data-en="Menu open / close">Menü auf / zu</button></div>
-<p class="mute" data-en="Look at an entry until the blue dot is on it, then press <b>Scroll Lock</b> on the PC. <b>Pause</b> opens and closes the menu.">Eintrag ansehen, bis der blaue Punkt darauf liegt, dann am PC die Taste <b>Rollen</b> drücken. <b>Pause</b> öffnet und schließt das Menü.</p></section>
-<section><div class="row"><h2 data-en="Log">Protokoll</h2><button id="copy" data-en="Copy">Kopieren</button><span id="copied" class="mute"></span></div><pre id="log"></pre></section>
+<p data-en="Look at an entry until the blue dot is on it, then press <kbd>Scroll Lock</kbd> on the PC. <kbd>Pause</kbd> opens and closes the menu.">Eintrag ansehen, bis der blaue Punkt darauf liegt, dann am PC die Taste <kbd>Rollen</kbd> drücken. <kbd>Pause</kbd> öffnet und schließt das Menü.</p>
+<div class="row"><button id="select">Im Menü auswählen</button><button id="menu" data-en="Menu open / close">Menü auf / zu</button></div></section>
+<section><div class="row"><h2 data-en="Log">Protokoll</h2><button id="copy" data-en="Copy">Kopieren</button><span id="copied" class="mute"></span></div><pre id="log" tabindex="0"></pre></section>
 <p class="mute" data-en="This window may stay behind the simulator, but must not be closed. Experimental, not from DJI or Valve. For simulators only, never for real flying.">Dieses Fenster darf hinter dem Simulator liegen, aber nicht geschlossen werden. Experimentell, nicht von DJI oder Valve. Nur für Simulatoren, nie beim echten Fliegen.</p>
 </main>
 <dialog id="ask" aria-labelledby="askt"><form method="dialog"><h2 id="askt" data-en="Change to 100 Hz?">Auf 100 Hz wechseln?</h2>

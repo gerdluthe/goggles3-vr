@@ -29,7 +29,7 @@ const say = (type: number, ...v: number[]) => {
 };
 function sync() {
   $<HTMLButtonElement>("go").hidden = !!session || busy; $<HTMLButtonElement>("stop").hidden = !session;
-  $<HTMLSelectElement>("mode").disabled = !hadDriver || busy; $<HTMLInputElement>("zoom").disabled = $<HTMLInputElement>("pred").disabled = !hadDriver;
+  $<HTMLFieldSetElement>("mode").disabled = !hadDriver || busy; $<HTMLInputElement>("zoom").disabled = $<HTMLInputElement>("pred").disabled = !hadDriver;
   $("center").hidden = !session; $("menus").hidden = !hadDriver; if (session) hadGoggles = true;
 }
 
@@ -50,7 +50,7 @@ function connect() {
     const d = e.data as ArrayBuffer, h = new DataView(d);
     const W = d.byteLength > 16 ? h.getUint16(8, true) : 0, H = W ? h.getUint16(10, true) : 0;
     if (!W || d.byteLength !== 16 + W * H * 3 / 2 || h.getUint32(0, false) !== 0x47335646) return say(2);
-    if (!got++) { set("steam", ["liefert Bilder", "delivers pictures"], "good"); log(["Erstes Bild von SteamVR", "First picture from SteamVR"]); }
+    if (!got++) { $("empty").hidden = true; set("steam", ["liefert Bilder", "delivers pictures"], "good"); log(["Erstes Bild von SteamVR", "First picture from SteamVR"]); }
     const nv12 = new Uint8Array(d, 16);
     if (!document.hidden && performance.now() - shownAt > 250) {
       shownAt = performance.now();
@@ -61,7 +61,7 @@ function connect() {
     if (!session || session.format.w !== W || !session.frame(nv12)) say(2);          // the driver sends the next picture after this
   };
   ws.onclose = async () => {
-    ws = null; got = 0;
+    ws = null; got = 0; $("empty").hidden = false; view.clearRect(0, 0, 1280, 720);
     if (hadDriver) { hadDriver = false; log(ENDED); set("steam", OFF); sync(); await session?.stop(ENDED); setTimeout(() => { if (!ws) window.close(); }, 1500); }
     setTimeout(connect, 2000);
   };
@@ -156,7 +156,7 @@ const ask = () => new Promise<boolean>((ok) => {
  *  goggles' screens can stay black, so there everything is closed and given time, as when the program starts anew. */
 const REST = 6;
 $("mode").onchange = async () => {
-  const next = Number($<HTMLSelectElement>("mode").value), old = session?.format;
+  const next = Number(document.querySelector<HTMLInputElement>("[name=mode]:checked")!.value), old = session?.format;
   if (FORMATS[next].fps === 100 && !(await ask())) return labels();
   mode = next; back = !!old?.flat && !FORMATS[next].flat; say(6, mode); labels();
   const f = FORMATS[mode];
@@ -176,12 +176,13 @@ let numbers: Stats | null = null;
 /** Everything on the page that depends on the language or on a value. */
 function labels() {
   const s = numbers;
-  $("stats").textContent = !s ? "" : t([
-    `${s.fps.toFixed(0)} Bilder/s · ${s.mbps.toFixed(0)} Mbit/s · Senden bis Anzeige ${s.delay === null ? "?" : s.delay.toFixed(0) + " ms"} · verworfen ${s.dropped}`,
-    `${s.fps.toFixed(0)} frames/s · ${s.mbps.toFixed(0)} Mbit/s · sending to display ${s.delay === null ? "?" : s.delay.toFixed(0) + " ms"} · dropped ${s.dropped}`]);
+  $("stats").hidden = !s;
+  if (s) [s.fps, s.mbps, s.delay, s.dropped].forEach((x, i) => { $("s" + (i + 1)).textContent = x === null ? "?" : x.toFixed(0); });
+  for (const id of ["zoom", "rate", "pred"]) { const e = $<HTMLInputElement>(id); e.style.setProperty("--p", (+e.value - +e.min) / (+e.max - +e.min) * 100 + "%"); }
+  $("mode").setAttribute("aria-label", t(["Modus", "Mode"]));
   $("predv").textContent = value("pred") + " ms"; $("ratev").textContent = value("rate") + " Mbit/s";
   $("zoomv").textContent = (value("zoom") / 100).toFixed(2).replace(".", isEnglish() ? "." : ",") + " ×";
-  $<HTMLSelectElement>("mode").value = String(mode); $("modehelp").textContent = t(HELP_MODE[mode]);
+  document.querySelector<HTMLInputElement>(`[name=mode][value="${mode}"]`)!.checked = true; $("modehelp").textContent = t(HELP_MODE[mode]);
   const black: Text = ["Bleibt das Bild in der Brille schwarz? Dann SteamVR und den Simulator beenden und neu starten. Der Modus 3D bleibt gespeichert.", "Do the goggles stay black? Then close SteamVR and the simulator and start them again. The 3D mode is kept."];
   const note: Text = back && hadDriver ? black : !hadDriver || (mode === 2) === (steamRate === 100) ? "" : mode === 2
     ? ["Für 100 Hz bitte SteamVR und den Simulator einmal beenden und neu starten.", "For 100 Hz, close SteamVR and the simulator once and start them again."]
@@ -200,7 +201,7 @@ function language(english: boolean) {
 }
 $("de").onclick = () => language(false); $("en").onclick = () => language(true);
 $("copy").onclick = async () => {
-  const s = [navigator.userAgent, "SteamVR: " + $("steam").textContent, "Goggles: " + $("gog").textContent, $("stats").textContent, `mode ${mode}, SteamVR ${steamRate} Hz, zoom ${value("zoom")} %, ${value("rate")} Mbit/s, prediction ${value("pred")} ms`, ...lines].join("\n");
+  const s = [navigator.userAgent, "SteamVR: " + $("steam").textContent, "Goggles: " + $("gog").textContent, numbers ? `${numbers.fps.toFixed(0)} frames/s, ${numbers.mbps.toFixed(0)} Mbit/s, ${numbers.delay?.toFixed(0) ?? "?"} ms to the display, dropped ${numbers.dropped}` : "no stream", `mode ${mode}, SteamVR ${steamRate} Hz, zoom ${value("zoom")} %, ${value("rate")} Mbit/s, prediction ${value("pred")} ms`, ...lines].join("\n");
   try { await navigator.clipboard.writeText(s); set("copied", ["kopiert", "copied"], "mute"); } catch { getSelection()?.selectAllChildren($("log")); }
 };
 navigator.usb?.addEventListener("connect", (e) => { if (e.device.vendorId === contract.usb.vid && ws && !wantStop) setTimeout(() => { if (!session) void auto(); }, 1500); });

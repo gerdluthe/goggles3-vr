@@ -1,6 +1,6 @@
 {
   "name": "goggles3-vr",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "SteamVR driver for the DJI Goggles 3 with tinkerglass",
   "private": true,
   "type": "module",
