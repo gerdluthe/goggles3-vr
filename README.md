@@ -73,9 +73,15 @@ dem Wechsel zu „Scharf“ oder nach starkem Zoomen: Erst dann lässt SteamVR d
 
 - **Zoom** (1 bis 3 ×) holt den Heli näher heran. Du siehst weniger Umgebung, und das Bild bewegt sich schneller als
   dein Kopf.
+- **Schärfe** (0 bis 100 %) hebt feine Kanten hervor, etwa Rotorblätter und Heckrohr. Bei hellen Säumen oder unruhigem
+  Gras heruntergehen.
 - **Qualität** (10 bis 80 Mbit/s): Mehr macht Gras und Bäume bei schnellen Schwenks sauberer. Ruckelt das Bild oder
   steigt „verworfen“, wieder heruntergehen.
 - **Vorausschau**: Schwimmt das Bild beim Kopfdrehen hinterher, erhöhen. Schießt es über oder zittert, senken.
+
+**Feiner rechnen** ist eingeschaltet: Der Simulator rechnet 2560 × 1440 pro Auge, und der Treiber verkleinert das Bild
+sauber. Kanten flimmern dann weniger. Läuft das Bild nicht flüssig, ausschalten und SteamVR und den Simulator neu
+starten. Die Renderauflösung in SteamVR sollte dabei auf „Automatisch“ oder 100 % stehen, sonst rechnet er doppelt fein.
 
 Das Sichtfeld selbst (44°) geben die Linsen der Brille vor. 3D in Full HD kann die Brille mit tinkerglass nicht.
 
@@ -206,9 +212,15 @@ After changing to or from 100 Hz, restart SteamVR and the simulator once. A rest
 “Sharp” or after zooming in a lot: only then does SteamVR let the simulator render finely enough.
 
 - **Zoom** (1 to 3 ×) brings the helicopter closer. You see less around it, and the picture moves faster than your head.
+- **Sharpness** (0 to 100 %) brings out fine edges such as rotor blades and the tail boom. If you see light rims or noise
+  in the grass, go lower.
 - **Quality** (10 to 80 Mbit/s): more makes grass and trees cleaner when you turn quickly. If the picture stutters or
   “dropped” rises, go lower.
 - **Prediction**: if the picture lags behind when you turn your head, go higher. If it overshoots or jitters, go lower.
+
+**Fine rendering** is on: the simulator renders 2560 × 1440 per eye, and the driver shrinks the picture cleanly. Edges
+flicker less. If the picture does not run smoothly, turn it off and restart SteamVR and the simulator. Keep SteamVR's
+render resolution on “Auto” or 100 %, or the two add up.
 
 The field of view itself (44°) is set by the lenses of the goggles. The goggles cannot do 3D in Full HD with tinkerglass.
 

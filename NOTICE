@@ -9,6 +9,8 @@ Goggles 3 VR is licensed under AGPL-3.0-or-later (LICENSE).
 - The bindings for SteamVR's menu (package/goggles3/resources/input) follow mousehmd, https://github.com/harry0000/mousehmd,
   Copyright (c) 2026 harry0000, and SteamVR-DesktopHotkey, https://github.com/hypeapps/SteamVR-DesktopHotkey,
   Copyright (c) 2026 hypeapps, both MIT License.
+- The sharpening in driver/src/video.h is written after the published idea of FidelityFX CAS by AMD (MIT License); it
+  contains none of its code.
 - 3d-test bundles three.js, MIT License.
 
 Not affiliated with, authorized, or endorsed by DJI, Valve or HELI-X.

@@ -19,12 +19,28 @@
 template <class T> using Com = Microsoft::WRL::ComPtr<T>;
 
 static const char SHADERS[] = R"(
-cbuffer C : register(b0) { float4 uv; };
+cbuffer C : register(b0) { float4 uv; float4 k; };        // k: sharpness, one pixel in x and y, 1 = two eyes side by side
 Texture2D t : register(t0); SamplerState s : register(s0);
 struct V { float4 p : SV_Position; float2 u : TEXCOORD0; };
 V vs(uint i : SV_VertexID) { float2 c = float2(i & 1, i >> 1); V o; o.p = float4(c.x * 2 - 1, 1 - c.y * 2, 0, 1); o.u = lerp(uv.xy, uv.zw, c); return o; }
-float4 layer(V i) : SV_Target { return t.Sample(s, i.u); }
-float4 luma(V i) : SV_Target { float3 c = t.Sample(s, i.u).rgb; return (16 + 219 * dot(c, float3(.2126, .7152, .0722))) / 255; }
+// Four taps cover up to 4x4 texels for each pixel, so that a finely rendered picture shrinks without flicker; at 1:1 they fall together.
+float4 layer(V i) : SV_Target {
+  float2 size; t.GetDimensions(size.x, size.y); float2 dx = ddx(i.u), dy = ddy(i.u);
+  float a = .25 * saturate(length(dx * size) - 1), b = .25 * saturate(length(dy * size) - 1); dx *= a; dy *= b;
+  return (t.Sample(s, i.u + dx + dy) + t.Sample(s, i.u + dx - dy) + t.Sample(s, i.u - dx + dy) + t.Sample(s, i.u - dx - dy)) / 4; }
+float Y(float2 u) { return dot(t.Sample(s, u).rgb, float3(.2126, .7152, .0722)); }
+// Contrast-adaptive sharpening (after AMD's FidelityFX CAS) of the brightness: strong on soft edges, little where it would clip.
+float4 luma(V i) : SV_Target {
+  float c = Y(i.u);
+  if (k.x > 0) {
+    float lo = k.w * step(.5, i.u.x) * .5, hi = 1 - k.w * step(i.u.x, .5) * .5;      // never across the line between the eyes
+    float l = Y(float2(max(i.u.x - k.y, lo + k.y / 2), i.u.y)), r = Y(float2(min(i.u.x + k.y, hi - k.y / 2), i.u.y));
+    float u = Y(i.u - float2(0, k.z)), d = Y(i.u + float2(0, k.z));
+    float mn = min(c, min(min(l, r), min(u, d))), mx = max(c, max(max(l, r), max(u, d)));
+    float w = -.2 * k.x * sqrt(saturate(min(mn, 1 - mx) / max(mx, .001)));
+    c = saturate((c + w * (l + r + u + d)) / (1 + 4 * w));
+  }
+  return (16 + 219 * c) / 255; }
 float4 chroma(V i) : SV_Target { float3 c = t.Sample(s, i.u).rgb; float y = dot(c, float3(.2126, .7152, .0722));
   return float4((128 + 224 * (c.b - y) / 1.8556) / 255, (128 + 224 * (c.r - y) / 1.5748) / 255, 0, 1); }
 )";
@@ -113,6 +129,8 @@ public:
     void setFlat(bool on) { std::lock_guard<std::mutex> l(m_); flat_ = on; }
     void setZoom(float z) { std::lock_guard<std::mutex> l(m_); zoom_ = z; }
 
+    void setSharpness(float x) { std::lock_guard<std::mutex> l(m_); sharp_ = x; }
+
     // wanted: somebody can take a picture now
     bool present(vr::SharedTextureHandle_t sync, bool wanted) {
         std::lock_guard<std::mutex> l(m_);
@@ -144,7 +162,7 @@ private:
     struct View { Com<ID3D11ShaderResourceView> v; bool srgb; };
     Com<ID3D11Device> dev_; Com<ID3D11DeviceContext> ctx_;
     Com<ID3D11VertexShader> vs_; Com<ID3D11PixelShader> layer_, luma_, chroma_; Com<ID3D11SamplerState> samp_; Com<ID3D11BlendState> blend_; Com<ID3D11RasterizerState> raster_; Com<ID3D11Buffer> cb_;
-    Target out_[2], *of_[SLOTS]{}; bool flat_ = false; float zoom_ = 1; Com<ID3D11Texture2D> resolve_;
+    Target out_[2], *of_[SLOTS]{}; bool flat_ = false; float zoom_ = 1, sharp_ = 0; Com<ID3D11Texture2D> resolve_;
     std::mutex m_, qm_; std::condition_variable qcv_; std::vector<int> queue_; bool busy_[SLOTS]{}; bool run_ = false; std::thread reader_;
     std::map<HANDLE, std::shared_ptr<Textures>> sets_; std::map<HANDLE, View> views_; Com<ID3D11Texture2D> sync_; HANDLE syncHandle_ = nullptr;
     Eye layers_[LAYERS][2]; int n_ = 0;
@@ -192,7 +210,7 @@ private:
         if (SUCCEEDED(hr)) hr = dev_->CreateBlendState(&bd, &blend_);
         D3D11_RASTERIZER_DESC rd{}; rd.FillMode = D3D11_FILL_SOLID; rd.CullMode = D3D11_CULL_NONE; rd.DepthClipEnable = TRUE;
         if (SUCCEEDED(hr)) hr = dev_->CreateRasterizerState(&rd, &raster_);
-        D3D11_BUFFER_DESC cd{}; cd.ByteWidth = 16; cd.Usage = D3D11_USAGE_DEFAULT; cd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        D3D11_BUFFER_DESC cd{}; cd.ByteWidth = 32; cd.Usage = D3D11_USAGE_DEFAULT; cd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
         if (SUCCEEDED(hr)) hr = dev_->CreateBuffer(&cd, nullptr, &cb_);
         return SUCCEEDED(hr) || fail("render states", hr);
     }
@@ -222,16 +240,16 @@ private:
         views_[h] = {n, srgb}; return n.Get();
     }
     Com<ID3D11ShaderResourceView> resolveView_;
-    void quad(ID3D11PixelShader *ps, ID3D11ShaderResourceView *src, ID3D11RenderTargetView *dst, float x, float y, float w, float h, const float uv[4]) {
+    void quad(ID3D11PixelShader *ps, ID3D11ShaderResourceView *src, ID3D11RenderTargetView *dst, float x, float y, float w, float h, const float uv[4], const float *k = nullptr) {
         ID3D11ShaderResourceView *none = nullptr; ctx_->PSSetShaderResources(0, 1, &none);
         ctx_->OMSetRenderTargets(1, &dst, nullptr);
         D3D11_VIEWPORT v{x, y, w, h, 0, 1}; ctx_->RSSetViewports(1, &v);
-        ctx_->UpdateSubresource(cb_.Get(), 0, nullptr, uv, 0, 0);
+        const float c[8] = {uv[0], uv[1], uv[2], uv[3], k ? k[0] : 0, k ? k[1] : 0, k ? k[2] : 0, k ? k[3] : 0}; ctx_->UpdateSubresource(cb_.Get(), 0, nullptr, c, 0, 0);
         ctx_->PSSetShader(ps, nullptr, 0); ctx_->PSSetShaderResources(0, 1, &src); ctx_->Draw(4, 0);
     }
     void state() {
         ctx_->IASetInputLayout(nullptr); ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP); ctx_->RSSetState(raster_.Get());
-        ctx_->VSSetShader(vs_.Get(), nullptr, 0); ctx_->VSSetConstantBuffers(0, 1, cb_.GetAddressOf()); ctx_->PSSetSamplers(0, 1, samp_.GetAddressOf());
+        ctx_->VSSetShader(vs_.Get(), nullptr, 0); ctx_->VSSetConstantBuffers(0, 1, cb_.GetAddressOf()); ctx_->PSSetConstantBuffers(0, 1, cb_.GetAddressOf()); ctx_->PSSetSamplers(0, 1, samp_.GetAddressOf());
     }
     void compose(Target &o, int n) {
         state(); const float black[4] = {0, 0, 0, 1}; ctx_->ClearRenderTargetView(o.picRaw.Get(), black);
@@ -246,8 +264,8 @@ private:
         }
     }
     void convert(Target &o, int slot) {
-        const float uv[4] = {0, 0, 1, 1}; ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-        quad(luma_.Get(), o.picSrv.Get(), o.yv.Get(), 0, 0, (float)o.w, (float)o.h, uv); quad(chroma_.Get(), o.picSrv.Get(), o.uvv.Get(), 0, 0, o.w / 2.f, o.h / 2.f, uv);
+        const float uv[4] = {0, 0, 1, 1}, k[4] = {sharp_, 1.f / o.w, 1.f / o.h, flat_ ? 0.f : 1.f}; ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+        quad(luma_.Get(), o.picSrv.Get(), o.yv.Get(), 0, 0, (float)o.w, (float)o.h, uv, k); quad(chroma_.Get(), o.picSrv.Get(), o.uvv.Get(), 0, 0, o.w / 2.f, o.h / 2.f, uv);
         ID3D11ShaderResourceView *none = nullptr; ctx_->PSSetShaderResources(0, 1, &none); ctx_->OMSetRenderTargets(0, nullptr, nullptr);
         ctx_->CopyResource(o.sy[slot].Get(), o.y.Get()); ctx_->CopyResource(o.suv[slot].Get(), o.uv.Get());
     }

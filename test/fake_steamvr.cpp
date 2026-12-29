@@ -33,7 +33,7 @@ struct Sett : IVRSettings {
     std::map<std::string, float> f;
     const char *GetSettingsErrorNameFromEnum(EVRSettingsError) override { return ""; } void SetBool(const char *, const char *, bool, EVRSettingsError *) override {} void SetInt32(const char *, const char *k, int32_t v, EVRSettingsError *) override { printf("setting %s = %d\n", k, v); }
     void SetFloat(const char *, const char *k, float v, EVRSettingsError *) override { printf("setting %s = %.1f\n", k, v); f[k] = v; } void SetString(const char *, const char *, const char *, EVRSettingsError *) override {}
-    bool GetBool(const char *, const char *, EVRSettingsError *e) override { if (e) *e = VRSettingsError_None; return false; }
+    bool GetBool(const char *, const char *k, EVRSettingsError *e) override { if (e) *e = VRSettingsError_None; return !strcmp(k, "fineRender") && !getenv("COARSE"); }
     int32_t GetInt32(const char *, const char *, EVRSettingsError *e) override { if (e) *e = VRSettingsError_None; const char *m = getenv("MODE"); return m ? atoi(m) : 0; } float GetFloat(const char *, const char *, EVRSettingsError *e) override { if (e) *e = VRSettingsError_UnsetSettingHasNoDefault; return 0; }
     void GetString(const char *, const char *, char *v, uint32_t, EVRSettingsError *) override { *v = 0; } void RemoveSection(const char *, EVRSettingsError *) override {} void RemoveKeyInSection(const char *, const char *, EVRSettingsError *) override {}
 } sett;
@@ -65,13 +65,13 @@ int main(int argc, char **argv) {
     EVRInitError e = p->Init(&ctx); printf("Init %d\n", e); if (e) return 1;
     ITrackedDeviceServerDriver *d = dev; printf("Activate %d\n", d->Activate(0));
     auto *disp = (IVRDisplayComponent *)d->GetComponent(IVRDisplayComponent_Version); auto *dm = (IVRDriverDirectModeComponent *)d->GetComponent(IVRDriverDirectModeComponent_Version);
-    float l, r, t, b; disp->GetProjectionRaw(Eye_Left, &l, &r, &t, &b); uint32_t w, h; disp->GetRecommendedRenderTargetSize(&w, &h); printf("projection %.4f %.4f %.4f %.4f render %ux%u\n", l, r, t, b, w, h);
+    float l, r, t, b; disp->GetProjectionRaw(Eye_Left, &l, &r, &t, &b); uint32_t w, h; disp->GetRecommendedRenderTargetSize(&w, &h); if (const char *k = getenv("SCALE")) { w = w * atoi(k) / 100; h = h * atoi(k) / 100; } printf("projection %.4f %.4f %.4f %.4f render %ux%u\n", l, r, t, b, w, h);
     IVRDriverDirectModeComponent::SwapTextureSetDesc_t sd{w, h, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, 1}, od{512, 512, DXGI_FORMAT_R8G8B8A8_UNORM, 1};
     IVRDriverDirectModeComponent::SwapTextureSet_t eye[2], over; dm->CreateSwapTextureSet(77, &sd, &eye[0]); dm->CreateSwapTextureSet(77, &sd, &eye[1]); dm->CreateSwapTextureSet(78, &od, &over);
     if (!eye[1].rSharedTextureHandles[2]) return 1;
     auto fill = [](SharedTextureHandle_t th, uint32_t w, uint32_t h, auto px) { auto *t = (ID3D11Texture2D *)(uintptr_t)th; ID3D11Device *v; t->GetDevice(&v); ID3D11DeviceContext *c; v->GetImmediateContext(&c); std::vector<uint32_t> m(w * h); for (uint32_t y = 0; y < h; y++) for (uint32_t x = 0; x < w; x++) m[y * w + x] = px(x, y); c->UpdateSubresource(t, 0, nullptr, m.data(), w * 4, 0); c->Release(); v->Release(); };
     // left blue, right red, a white bar 40 px further right for the left eye; upper left corner green. Alpha 0, as apps deliver it
-    for (int s = 0; s < 2; s++) for (int i = 0; i < 3; i++) fill(eye[s].rSharedTextureHandles[i], w, h, [&](uint32_t x, uint32_t y) -> uint32_t { if (x < 200 && y < 200) return 0x0000ff00; uint32_t c = 900 + (s ? 0 : 60); if (x >= c && x < c + 60) return 0x00ffffff; return s ? 0x001f1f7a : 0x00783a0b; });
+    for (int s = 0; s < 2; s++) for (int i = 0; i < 3; i++) fill(eye[s].rSharedTextureHandles[i], w, h, [&](uint32_t x, uint32_t y) -> uint32_t { if (x < 200 && y < 200) return 0x0000ff00; uint32_t c = 900 + (s ? 0 : 60); if (x >= c && x < c + 60) return 0x00ffffff; if (x >= 300 && x < 700 && y >= 300 && y < 500) return x < 500 ? 0x00606060 : 0x00909090; if (x >= 300 && x < 700 && y >= 600 && y < 800) return x & 1 ? 0x00ffffff : 0; return s ? 0x001f1f7a : 0x00783a0b; });
     for (int i = 0; i < 3; i++) fill(over.rSharedTextureHandles[i], 512, 512, [](uint32_t x, uint32_t y) -> uint32_t { return x > 384 && y > 384 ? 0x80ffffff : 0; });   // half white, lower right
     bool empty = getenv("EMPTY") != nullptr;
     LARGE_INTEGER f, a, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&a); int n = 0, ps = 0; double next = 1, worst = 0, prev = 0;

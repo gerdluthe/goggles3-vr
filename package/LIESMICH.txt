@@ -31,6 +31,10 @@ Bild einstellen (im Fenster "Goggles 3 VR", auch im Flug)
 - Bleibt das Bild nach dem Wechsel zurueck auf "3D" schwarz: SteamVR und den Simulator beenden
   und neu starten. Der Modus bleibt gespeichert.
 - Zoom holt den Heli naeher heran.
+- Schaerfe hebt feine Kanten hervor. Bei hellen Saeumen heruntergehen.
+- "Feiner rechnen" macht Kanten ruhiger und braucht mehr Leistung. Laeuft das Bild nicht fluessig:
+  ausschalten, dann SteamVR und den Simulator neu starten. Renderaufloesung in SteamVR auf
+  "Automatisch" oder 100 % lassen.
 - Qualitaet: mehr macht schnelle Schwenks sauberer. Bei Ruckeln wieder heruntergehen.
 - Vorausschau: bei nachschwimmendem Bild erhoehen, bei Zittern senken.
 - Oben rechts laesst sich die Sprache auf Englisch stellen.
@@ -91,6 +95,10 @@ Adjust the picture (in the window "Goggles 3 VR", also while you fly)
 - If the goggles stay black after changing back to "3D": close SteamVR and the simulator and start
   them again. The mode is kept.
 - Zoom brings the helicopter closer.
+- Sharpness brings out fine edges. If you see light rims, go lower.
+- "Fine rendering" makes edges calmer and needs more power. If the picture does not run smoothly:
+  turn it off, then restart SteamVR and the simulator. Keep SteamVR's render resolution on
+  "Auto" or 100 %.
 - Quality: more makes quick turns cleaner. If the picture stutters, go lower.
 - Prediction: if the picture lags behind, go higher; if it jitters, go lower.
 

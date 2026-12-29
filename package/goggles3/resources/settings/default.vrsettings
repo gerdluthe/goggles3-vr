@@ -6,6 +6,8 @@
 		"eyeHeight": 1.7,
 		"displayMode": 0,
 		"zoom": 1.0,
+		"sharpness": 0.4,
+		"fineRender": true,
 		"predictionMs": 40.0,
 		"openWindow": true
 	}

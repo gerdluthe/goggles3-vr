@@ -34,9 +34,11 @@ public:
         eye_ = s->GetFloat(SECTION, "eyeHeight", &e); if (e || eye_ < .5f || eye_ > 2.5f) eye_ = 1.7f;
         float p = s->GetFloat(SECTION, "predictionMs", &e); prediction_ = e || p < 0 || p > 100 ? 40 : p;
         float z = s->GetFloat(SECTION, "zoom", &e); zoom_ = e || !(z >= 1 && z <= 3) ? 1 : z;
+        z = s->GetFloat(SECTION, "sharpness", &e); sharp_ = e || !(z >= 0 && z <= 1) ? .4f : z;
+        bool f = s->GetBool(SECTION, "fineRender", &e); fine_ = started_ = e || f;
         int m = s->GetInt32(SECTION, "displayMode", &e); mode_ = e || m < 0 || m > 2 ? THREE_D : m;
         rate_ = mode_ == SHARP_100 ? 100 : 60;             // SteamVR learns the rate once, when the headset appears
-        video_.setFlat(mode_ != THREE_D); video_.setZoom(zoom_);
+        video_.setFlat(mode_ != THREE_D); video_.setZoom(zoom_); video_.setSharpness(sharp_);
         bool o = s->GetBool(SECTION, "openWindow", &e); open_ = e ? true : o;
         dir_ = dir;
         video_.log = [](const std::string &t) { logf("%s", t.c_str()); };
@@ -45,7 +47,7 @@ public:
         server_.onClient = [this](bool on) {
             { std::lock_guard<std::mutex> l(cm_); credits_ = 2; }
             logf(on ? "window connected" : "window disconnected");
-            if (on) { char b[400]; snprintf(b, sizeof b, "{\"prediction\":%.0f,\"mode\":%d,\"zoom\":%d,\"rate\":%.0f,\"adapter\":\"%s\"}", prediction_.load(), mode_.load(), (int)(zoom_ * 100 + .5f), rate_, clean(video_.adapter).c_str()); server_.text(b); }
+            if (on) { char b[400]; snprintf(b, sizeof b, "{\"prediction\":%.0f,\"mode\":%d,\"zoom\":%d,\"rate\":%.0f,\"sharp\":%d,\"fine\":%d,\"fineNow\":%d,\"adapter\":\"%s\"}", prediction_.load(), mode_.load(), (int)(zoom_ * 100 + .5f), rate_, (int)(sharp_ * 100 + .5f), (int)fine_, (int)started_, clean(video_.adapter).c_str()); server_.text(b); }
         };
         if (!video_.start()) return false;
         if (!server_.start(PORT, dir + "\\resources\\index.html")) { logf("ERROR port %d is in use", PORT); video_.stop(); return false; }
@@ -107,8 +109,8 @@ public:
     void GetWindowBounds(int32_t *x, int32_t *y, uint32_t *w, uint32_t *h) override { *x = *y = 0; *w = 2560; *h = 720; }
     bool IsDisplayOnDesktop() override { return false; }
     bool IsDisplayRealDisplay() override { return false; }
-    void GetRecommendedRenderTargetSize(uint32_t *w, uint32_t *h) override {        // more than the screen shows, for smooth edges and for the zoom
-        float k = std::min((mode_ == THREE_D ? 120 : 160) * zoom_, 200.f); *w = (uint32_t)k * 16; *h = (uint32_t)k * 9;
+    void GetRecommendedRenderTargetSize(uint32_t *w, uint32_t *h) override {        // more than the screen shows, for smooth edges and for the zoom. Asked once, when SteamVR starts
+        float k = std::min((started_ ? 160 : 120) * zoom_, 200.f); *w = (uint32_t)k * 16; *h = (uint32_t)k * 9;
     }
     void GetEyeOutputViewport(EVREye e, uint32_t *x, uint32_t *y, uint32_t *w, uint32_t *h) override { *x = e == Eye_Left ? 0 : 1280; *y = 0; *w = 1280; *h = 720; }
     void GetProjectionRaw(EVREye, float *l, float *r, float *t, float *b) override {
@@ -143,7 +145,7 @@ private:
     Video video_; Server server_; Head head_; std::string dir_;
     std::atomic<bool> run_{false}, presented_{false}; std::atomic<uint32_t> index_{k_unTrackedDeviceIndexInvalid}; std::atomic<double> prediction_{40};
     std::thread ticker_; std::mutex hm_, cm_; int credits_ = 2; double lastPose_ = 0, pace_ = 0; uint32_t seq_ = 0; bool open_ = true, live_ = false;
-    std::atomic<int> mode_{THREE_D}; std::atomic<float> zoom_{1}; double rate_ = 60; std::atomic<int> presents_{0}, pictures_{0}; std::atomic<double> report_{0};
+    std::atomic<int> mode_{THREE_D}; std::atomic<float> zoom_{1}, sharp_{.4f}; std::atomic<bool> fine_{true}; bool started_ = true; double rate_ = 60; std::atomic<int> presents_{0}, pictures_{0}; std::atomic<double> report_{0};
     float fov_ = 44, ipd_ = .063f, eye_ = 1.7f;
 
     static std::string clean(const std::string &s) { std::string r; for (char c : s) if ((unsigned char)c >= 32 && c != '"' && c != '\\') r += c; return r; }
@@ -167,7 +169,7 @@ private:
     }
     void push(bool predict) { uint32_t i = index_; if (i == k_unTrackedDeviceIndexInvalid) return; auto p = pose(predict); VRServerDriverHost()->TrackedDevicePoseUpdated(i, p, sizeof p); }
 
-    // from the page: 1 pose (yaw, pitch, roll in degrees, goggles' clock in us), 2 a picture was taken, 3 prediction in ms, 4 click in SteamVR's menu, 5 open or close it, 6 mode, 7 zoom in percent
+    // from the page: 1 pose (yaw, pitch, roll in degrees, goggles' clock in us), 2 a picture was taken, 3 prediction in ms, 4 click in SteamVR's menu, 5 open or close it, 6 mode, 7 zoom in percent, 8 sharpness in percent, 9 fine rendering
     void message(const uint8_t *d, size_t n) {
         double v[4];
         if (n == 33 && d[0] == 1) {
@@ -187,6 +189,11 @@ private:
         } else if (n == 9 && d[0] == 7) {
             memcpy(v, d + 1, 8); if (!(v[0] >= 100 && v[0] <= 300)) return;
             zoom_ = (float)v[0] / 100; video_.setZoom(zoom_); VRSettings()->SetFloat(SECTION, "zoom", zoom_);
+        } else if (n == 9 && d[0] == 8) {
+            memcpy(v, d + 1, 8); if (!(v[0] >= 0 && v[0] <= 100)) return;
+            sharp_ = (float)v[0] / 100; video_.setSharpness(sharp_); VRSettings()->SetFloat(SECTION, "sharpness", sharp_);
+        } else if (n == 9 && d[0] == 9) {
+            memcpy(v, d + 1, 8); fine_ = v[0] == 1; VRSettings()->SetBool(SECTION, "fineRender", fine_);
         }
     }
     void picture(const uint8_t *p, size_t n, int w, int h16) {

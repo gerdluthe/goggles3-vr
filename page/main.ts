@@ -10,14 +10,14 @@ const shown: Record<string, Text> = {};                  // kept in both languag
 const set = (id: string, s: Text, kind = "") => { shown[id] = s; $(id).textContent = t(s); $(id).className = kind; };
 const ENDED: Text = ["SteamVR beendet", "SteamVR closed"], OFF: Text = ["nicht gestartet", "not running"], SWITCH: Text = ["Bild wird umgestellt …", "changing the picture …"];
 
-// ---- the picture: the driver keeps mode and zoom, this browser the quality
+// ---- the picture: the driver keeps mode, zoom and sharpness, this browser the quality
 const FORMATS: Format[] = [{ w: 2560, h: 720, fps: 60, flat: false }, { w: 1920, h: 1080, fps: 60, flat: true }, { w: 1920, h: 1080, fps: 100, flat: true }];
 const HELP_MODE: Text[] = [
   ["Echtes 3D. Die Brille kann das nur mit 1280 × 720 pro Auge.", "Real 3D. The goggles can only do that with 1280 × 720 per eye."],
   ["Volle Auflösung der Brille, beide Augen sehen dasselbe Bild. Gut für Helis ab etwa 10 m Abstand.", "The full resolution of the goggles; both eyes see the same picture. Good for helicopters from about 10 m away."],
   ["Wie „Scharf“, dazu 100 statt 60 Bilder pro Sekunde. Braucht mehr Leistung vom PC.", "Like “Sharp”, with 100 instead of 60 frames per second. Needs more power from the PC."],
 ];
-let mode = 0, steamRate = 60;
+let mode = 0, steamRate = 60, fineNow = true;
 const quality = () => { try { const v = Number(localStorage.getItem("mbps")); if (v >= 10 && v <= 80) return v; } catch { /* not kept */ } return 25; };
 
 let ws: WebSocket | null = null, session: Session | null = null, busy = false, wantStop = false, got = 0, shownAt = 0, hadDriver = false, hadGoggles = false;
@@ -29,7 +29,7 @@ const say = (type: number, ...v: number[]) => {
 };
 function sync() {
   $<HTMLButtonElement>("go").hidden = !!session || busy; $<HTMLButtonElement>("stop").hidden = !session;
-  $<HTMLFieldSetElement>("mode").disabled = !hadDriver || busy; $<HTMLInputElement>("zoom").disabled = $<HTMLInputElement>("pred").disabled = !hadDriver;
+  $<HTMLFieldSetElement>("mode").disabled = !hadDriver || busy; for (const id of ["zoom", "sharp", "pred", "fine"]) $<HTMLInputElement>(id).disabled = !hadDriver;
   $("center").hidden = !session; $("menus").hidden = !hadDriver; if (session) hadGoggles = true;
 }
 
@@ -40,9 +40,9 @@ function connect() {
   ws.onopen = () => { hadDriver = true; set("steam", ["verbunden, warte auf Bilder", "connected, waiting for pictures"]); log(["SteamVR-Treiber verbunden", "SteamVR driver connected"]); sync(); };
   ws.onmessage = (e) => {
     if (typeof e.data === "string") {
-      const m = JSON.parse(e.data) as { note?: string; prediction: number; adapter: string; mode: number; zoom: number; rate: number };
+      const m = JSON.parse(e.data) as { note?: string; prediction: number; adapter: string; mode: number; zoom: number; rate: number; sharp: number; fine: number; fineNow: number };
       if (m.note) return log(m.note);
-      $<HTMLInputElement>("pred").value = String(m.prediction); $<HTMLInputElement>("zoom").value = String(m.zoom);
+      $<HTMLInputElement>("pred").value = String(m.prediction); $<HTMLInputElement>("zoom").value = String(m.zoom); $<HTMLInputElement>("sharp").value = String(m.sharp); $<HTMLInputElement>("fine").checked = !!m.fine; fineNow = !!m.fineNow;
       mode = FORMATS[m.mode] ? m.mode : 0; steamRate = m.rate; labels(); log(["Grafikkarte: " + m.adapter, "Graphics card: " + m.adapter]);
       if (!wantStop) void auto();                          // now the mode is known
       return;
@@ -145,6 +145,8 @@ $("center").onclick = () => session?.recenter();
 const value = (id: string) => +$<HTMLInputElement>(id).value;
 $("pred").oninput = () => { labels(); say(3, value("pred")); };
 $("zoom").oninput = () => { labels(); say(7, value("zoom")); };
+$("sharp").oninput = () => { labels(); say(8, value("sharp")); };
+$("fine").onchange = () => { labels(); say(9, +$<HTMLInputElement>("fine").checked); };
 $("rate").oninput = () => labels();
 $("rate").onchange = () => { try { localStorage.setItem("mbps", String(value("rate"))); } catch { /* not kept */ } void session?.bitrate(value("rate") * 1e6); };
 /** Asked in the page: the browser's own confirm() would stop the pictures, and the goggles give up after 5 s. */
@@ -178,9 +180,10 @@ function labels() {
   const s = numbers;
   $("stats").hidden = !s;
   if (s) [s.fps, s.mbps, s.delay, s.dropped].forEach((x, i) => { $("s" + (i + 1)).textContent = x === null ? "?" : x.toFixed(0); });
-  for (const id of ["zoom", "rate", "pred"]) { const e = $<HTMLInputElement>(id); e.style.setProperty("--p", (+e.value - +e.min) / (+e.max - +e.min) * 100 + "%"); }
+  for (const id of ["zoom", "sharp", "rate", "pred"]) { const e = $<HTMLInputElement>(id); e.style.setProperty("--p", (+e.value - +e.min) / (+e.max - +e.min) * 100 + "%"); }
   $("mode").setAttribute("aria-label", t(["Modus", "Mode"]));
-  $("predv").textContent = value("pred") + " ms"; $("ratev").textContent = value("rate") + " Mbit/s";
+  $("predv").textContent = value("pred") + " ms"; $("ratev").textContent = value("rate") + " Mbit/s"; $("sharpv").textContent = value("sharp") + " %";
+  $("finenote").hidden = !hadDriver || $<HTMLInputElement>("fine").checked === fineNow; $("finenote").textContent = t(["Gilt, sobald du SteamVR und den Simulator neu gestartet hast.", "Takes effect once you have restarted SteamVR and the simulator."]);
   $("zoomv").textContent = (value("zoom") / 100).toFixed(2).replace(".", isEnglish() ? "." : ",") + " ×";
   document.querySelector<HTMLInputElement>(`[name=mode][value="${mode}"]`)!.checked = true; $("modehelp").textContent = t(HELP_MODE[mode]);
   const black: Text = ["Bleibt das Bild in der Brille schwarz? Dann SteamVR und den Simulator beenden und neu starten. Der Modus 3D bleibt gespeichert.", "Do the goggles stay black? Then close SteamVR and the simulator and start them again. The 3D mode is kept."];
@@ -201,7 +204,7 @@ function language(english: boolean) {
 }
 $("de").onclick = () => language(false); $("en").onclick = () => language(true);
 $("copy").onclick = async () => {
-  const s = [navigator.userAgent, "SteamVR: " + $("steam").textContent, "Goggles: " + $("gog").textContent, numbers ? `${numbers.fps.toFixed(0)} frames/s, ${numbers.mbps.toFixed(0)} Mbit/s, ${numbers.delay?.toFixed(0) ?? "?"} ms to the display, dropped ${numbers.dropped}` : "no stream", `mode ${mode}, SteamVR ${steamRate} Hz, zoom ${value("zoom")} %, ${value("rate")} Mbit/s, prediction ${value("pred")} ms`, ...lines].join("\n");
+  const s = [navigator.userAgent, "SteamVR: " + $("steam").textContent, "Goggles: " + $("gog").textContent, numbers ? `${numbers.fps.toFixed(0)} frames/s, ${numbers.mbps.toFixed(0)} Mbit/s, ${numbers.delay?.toFixed(0) ?? "?"} ms to the display, dropped ${numbers.dropped}` : "no stream", `mode ${mode}, SteamVR ${steamRate} Hz, zoom ${value("zoom")} %, sharpness ${value("sharp")} %, fine ${$<HTMLInputElement>("fine").checked} (now ${fineNow}), ${value("rate")} Mbit/s, prediction ${value("pred")} ms`, ...lines].join("\n");
   try { await navigator.clipboard.writeText(s); set("copied", ["kopiert", "copied"], "mute"); } catch { getSelection()?.selectAllChildren($("log")); }
 };
 navigator.usb?.addEventListener("connect", (e) => { if (e.device.vendorId === contract.usb.vid && ws && !wantStop) setTimeout(() => { if (!session) void auto(); }, 1500); });
